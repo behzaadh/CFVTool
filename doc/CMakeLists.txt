@@ -1,0 +1,4 @@
+SET(CFVTool_DOCS
+README.TXT
+)
+install (FILES ${PhreeqcRM_DOCS} DESTINATION doc)
