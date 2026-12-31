@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.14)
 function(cfvtool_example name src)
     add_executable(${name} ${src})
     target_link_libraries(${name} PRIVATE CFVTool)
-    target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/src")
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/output")
     add_test(NAME ${name} COMMAND ${name}
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
@@ -33,7 +33,7 @@ if(CFVTOOL_ENABLE_QT_GRAPHS)
     function(cfvtool_qt_example name src)
         add_executable(${name} ${src})
         target_link_libraries(${name} PRIVATE CFVTool CFVToolQtGraphs)
-        target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src")
+        target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/src")
         file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/output")
         add_test(NAME ${name}
             COMMAND ${CMAKE_COMMAND} -E env

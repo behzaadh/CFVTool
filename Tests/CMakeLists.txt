@@ -11,7 +11,7 @@ set(TEST_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 function(cfvtool_add_test name)
     add_executable(${name} ${ARGN})
     target_link_libraries(${name} PRIVATE CFVTool GTest::gtest_main Eigen3::Eigen)
-    target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/src")
     target_compile_definitions(${name} PRIVATE TEST_DATA_DIR="${TEST_DATA_DIR}")
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES LABELS "unit")
@@ -30,7 +30,7 @@ cfvtool_add_test(TestIntegration integration_uniform_test.cpp)
 if(CFVTOOL_ENABLE_QT_GRAPHS)
     add_executable(TestQtGraphs test_qt_graphs.cpp)
     target_link_libraries(TestQtGraphs PRIVATE CFVTool CFVToolQtGraphs GTest::gtest_main)
-    target_include_directories(TestQtGraphs PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_include_directories(TestQtGraphs PRIVATE "${PROJECT_SOURCE_DIR}/src")
     add_test(NAME TestQtGraphs
         COMMAND ${CMAKE_COMMAND} -E env
             "QT_QPA_PLATFORM=offscreen"
@@ -47,7 +47,7 @@ if(_cfvtool_test_targets AND NOT TARGET run_tests)
     add_custom_target(run_tests
         COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -L unit -C $<CONFIG>
         DEPENDS ${_cfvtool_test_targets}
-        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+        WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
         COMMENT "Building and running all Google Test (unit) tests"
         USES_TERMINAL)
 endif()

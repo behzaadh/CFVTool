@@ -32,7 +32,7 @@ ctest --test-dir build -C Release -L unit   # multi-config generators (MSVC)
 - CMake 3.14+
 - C++17 compiler
 - Eigen 5.0.0 (bundled zip)
-- **Optional:** Qt 6.8+ with the **Graphs** module (`-DCFVTOOL_ENABLE_QT_GRAPHS=ON`)
+- **Optional:** Qt 6.8+ with the **Graphs** module (`-DCFVTOOL_ENABLE_QT_GRAPHS=ON`); this option needs CMake 3.25+
 
 ## Qt Graphs visualization (optional)
 

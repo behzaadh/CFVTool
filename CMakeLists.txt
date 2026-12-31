@@ -2,12 +2,12 @@ cmake_minimum_required(VERSION 3.14)
 
 project(CFVTool VERSION 1.0.0 LANGUAGES CXX)
 
-if(NOT EXISTS "${CMAKE_SOURCE_DIR}/3rdParty/eigen-5.0.0/CMakeLists.txt")
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/3rdParty/eigen-5.0.0/CMakeLists.txt")
     message(FATAL_ERROR
         "Eigen 5.0.0 not found. Extract 3rdParty/eigen-5.0.0.zip to 3rdParty/eigen-5.0.0/")
 endif()
 
-add_subdirectory("${CMAKE_SOURCE_DIR}/3rdParty/eigen-5.0.0" EXCLUDE_FROM_ALL)
+add_subdirectory("${PROJECT_SOURCE_DIR}/3rdParty/eigen-5.0.0" EXCLUDE_FROM_ALL)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,6 +45,11 @@ install(TARGETS CFVTool
     LIBRARY DESTINATION lib
     RUNTIME DESTINATION bin)
 install(FILES src/cfvtool.h src/CFVTool_global.h DESTINATION include/CFVTool)
+# Module headers included by cfvtool.h. The Qt header is installed by its own target.
+install(DIRECTORY src/fields src/discretization src/solvers src/visualization
+    DESTINATION include/CFVTool
+    FILES_MATCHING PATTERN "*.hpp"
+    PATTERN "qt" EXCLUDE)
 
 enable_testing()
 
