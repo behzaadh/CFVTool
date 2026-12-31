@@ -102,9 +102,9 @@ The original MATLAB implementation lives in `matlab/`. C++ examples in `Examples
 | `Examples/Tutorial/` | Yes | Diffusion (1D/2D/3D), convection-diffusion, TVD, Poisson, wave, radial/spherical, etc. |
 | `Examples/Validation/` | Yes | `heat_transfer_1d` runs the Dirichlet and Neumann cases and validates against the analytical `erf` solutions. |
 | `Examples/External/Diffusion1DSpherical` | Yes | `diffusion_1d_spherical_transient` — transient spherical diffusion with a mass-conservation check. |
-| `Examples/External/SteadyLidDrivenCavity` | No | Needs a SIMPLE / Rhie-Chow pressure-velocity coupling (`MomentumEq`, vector cell/face fields, collocated-grid divergence) not present in the C++ core. |
-| `Examples/External/PhaseChangeEnthalpyMethod` | No | Needs a variable-coefficient `transientTerm` (cell-field `alpha`) and an enthalpy/liquid-fraction update loop. |
-| `Examples/External/InjectionHClCoreFloodProblem` | No | Reactive multiphysics (wormhole acidizing) requiring coupled nonlinear solvers. |
-| `Examples/Advanced/` (Buckley-Leverett) | No | Two-phase IMPES/fully-implicit solvers requiring `FaceVariable`/`CellVariable` arithmetic operators, `funceval`, variable-coefficient `transientTerm`, and block-coupled Jacobian assembly. |
+| `Examples/External/SteadyLidDrivenCavity` | No | Not converted yet. `RhieChow` and `gradientCellTerm` are available; the SIMPLE loop and momentum equation remain. |
+| `Examples/External/PhaseChangeEnthalpyMethod` | No | Not converted yet. The variable-coefficient `transientTerm` it needs is available. |
+| `Examples/External/InjectionHClCoreFloodProblem` | No | Not converted yet. Solves its equations one after another with linear solves. |
+| `Examples/Advanced/` (Buckley-Leverett) | No | Not converted yet. Field arithmetic, `funceval`, block assembly, relative permeability and capillary pressure are available. |
 
-The unconverted examples depend on library features (variable-coefficient transient terms, field arithmetic operators, block-coupled Newton assembly, momentum/pressure coupling) that are outside the current C++ core. They are left in `matlab/` as a reference for future work.
+The main library features used by the unconverted examples are in place (see `docs/fields.md` and `docs/solvers_and_pipeline.md`). Still missing is the random permeability generator `field2d`.

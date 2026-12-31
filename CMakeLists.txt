@@ -18,7 +18,10 @@ set(CFVTool_SOURCES
     src/boundary/BoundaryCondition.cpp
     src/fields/FieldVariables.cpp
     src/discretization/Discretization.cpp
+    src/discretization/RhieChow.cpp
     src/solvers/SolvePDE.cpp
+    src/solvers/BlockSystem.cpp
+    src/physics/TwoPhaseFlow.cpp
     src/visualization/VtuWriter.cpp
 )
 
@@ -46,7 +49,7 @@ install(TARGETS CFVTool
     RUNTIME DESTINATION bin)
 install(FILES src/cfvtool.h src/CFVTool_global.h DESTINATION include/CFVTool)
 # Module headers included by cfvtool.h. The Qt header is installed by its own target.
-install(DIRECTORY src/fields src/discretization src/solvers src/visualization
+install(DIRECTORY src/fields src/discretization src/solvers src/physics src/visualization
     DESTINATION include/CFVTool
     FILES_MATCHING PATTERN "*.hpp"
     PATTERN "qt" EXCLUDE)

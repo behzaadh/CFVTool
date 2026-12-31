@@ -149,6 +149,27 @@ public:
         return radial_ == Radial::Sphere ? r * std::sin(mesh_.Cellcenters.Y[j]) : 1.0;
     }
 
+    /**
+     * @brief Volume of an interior cell.
+     *
+     * Per unit depth for Cartesian 1D/2D, per unit length for cylindrical 1D and radial 2D.
+     * Consistent with `stencil`, so that a flux divergence integrates to the boundary flux.
+     */
+    double volume(int i, int j, int k) const
+    {
+        const double pi = 3.14159265358979323846;
+        if (radial_ == Radial::Shell) {
+            return 4.0 * pi * shellVolume(i);
+        }
+        double v = width(0)[i + 1];
+        if (rank > 1) v *= scale(1, i, j) * width(1)[j + 1];
+        if (rank > 2) v *= scale(2, i, j) * width(2)[k + 1];
+        if (radial_ == Radial::Cylinder && !angular_) {
+            v *= 2.0 * pi * mesh_.Cellcenters.X[i];
+        }
+        return v;
+    }
+
     /** @brief Neighbour indices and metric factors of an interior cell along \p axis. */
     AxisStencil stencil(int axis, int i, int j, int k) const
     {
@@ -179,8 +200,7 @@ public:
             } else {
                 // Spherical 1D uses the exact shell volume; spherical 3D uses the midpoint
                 // value r_P^2 dr. Both follow MATLAB FVTool.
-                const double volume = radial_ == Radial::Shell ? (re * re * re - rw * rw * rw) / 3.0
-                                                               : rp * rp * s.wP;
+                const double volume = radial_ == Radial::Shell ? shellVolume(i) : rp * rp * s.wP;
                 s.areaLo = rw * rw / volume;
                 s.areaHi = re * re / volume;
             }
@@ -220,6 +240,14 @@ public:
 
 private:
     enum class Radial { None, Cylinder, Shell, Sphere };
+
+    /** @brief Exact volume of spherical shell \p i per unit solid angle. */
+    double shellVolume(int i) const
+    {
+        const double rw = mesh_.Facecenters.X[i];
+        const double re = mesh_.Facecenters.X[i + 1];
+        return (re * re * re - rw * rw * rw) / 3.0;
+    }
 
     const MeshStructure& mesh_;
     Radial               radial_  = Radial::None;

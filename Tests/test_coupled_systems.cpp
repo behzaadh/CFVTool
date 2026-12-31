@@ -1,0 +1,155 @@
+// Block systems, scaling of badly conditioned equations, and Rhie-Chow interpolation.
+#include <gtest/gtest.h>
+
+#include "cfvtool.h"
+#include "test_helpers.hpp"
+
+#include <cmath>
+#include <stdexcept>
+
+using namespace CFVTool;
+
+TEST(BlockSystem, BlocksLandInTheRightPlace)
+{
+    const auto dense = [](int rows, int cols, double start) {
+        MatrixXd m(rows, cols);
+        for (Eigen::Index i = 0; i < m.size(); ++i) m.data()[i] = start + i;
+        return m;
+    };
+    const MatrixXd A = dense(2, 3, 1.0), B = dense(2, 2, 20.0), C = dense(1, 2, 40.0);
+    const MatrixXd M = blockMatrix({{SpMat(A.sparseView()), SpMat(B.sparseView())}, {SpMat(), SpMat(C.sparseView())}});
+
+    MatrixXd expected = MatrixXd::Zero(3, 5);
+    expected.topLeftCorner(2, 3)     = A;
+    expected.topRightCorner(2, 2)    = B;
+    expected.bottomRightCorner(1, 2) = C;
+    EXPECT_EQ(M, expected);
+
+    const SpMat a = A.sparseView(), c = C.sparseView();
+    EXPECT_THROW(blockMatrix({{a, c}}), std::invalid_argument);          // different heights
+    EXPECT_THROW(blockMatrix({{a}, {c}}), std::invalid_argument);        // different widths
+    EXPECT_THROW(blockMatrix({{a, a}, {a}}), std::invalid_argument);     // missing block
+    EXPECT_THROW(blockMatrix({{a, SpMat()}}), std::invalid_argument);    // width unknown
+}
+
+// D a'' = k (a - b), D b'' = k (b - a). The sum is linear and the difference is a sinh.
+TEST(BlockSystem, CoupledReactionDiffusionMatchesTheExactSolution)
+{
+    const double D = 0.3, k = 2.0, s = std::sqrt(2.0 * k / D);
+    for (int N : {100, 400}) { // below and above the switch to the sparse solver
+        const auto m   = createMesh1D(N, 1.0).MS;
+        auto       BCa = createBC(m), BCb = createBC(m);
+        setDirichlet(BCa.Left, 1.0);
+        setDirichlet(BCa.Right, 0.0);
+        setDirichlet(BCb.Left, 0.0);
+        setDirichlet(BCb.Right, 0.0);
+        const auto  a = boundaryCondition(BCa), b = boundaryCondition(BCb);
+        const SpMat own    = linearSourceTerm(m, k) - diffusionTerm(createFaceVariable(m, D));
+        const SpMat couple = linearSourceTerm(m, -k);
+
+        // The second equation is given in far smaller units, as happens with permeability.
+        const double   unit = 1e-18;
+        const SpMat    M    = blockMatrix({{own + std::get<0>(a), couple},
+                                           {unit * couple, unit * (own + std::get<0>(b))}});
+        const VectorXd rhs  = blockVector({std::get<1>(a), unit * std::get<1>(b)});
+        const auto     x    = solveBlockPDE(m, M, rhs);
+        ASSERT_EQ(x.size(), 2u);
+
+        double error = 0.0;
+        for (int i = 0; i < N; ++i) {
+            const double xc = m.Cellcenters.X(i), sum = 1.0 - xc, diff = std::sinh(s * (1.0 - xc)) / std::sinh(s);
+            error = std::max({error, std::fabs(x[0].Value(i + 1, 0) - 0.5 * (sum + diff)),
+                              std::fabs(x[1].Value(i + 1, 0) - 0.5 * (sum - diff))});
+        }
+        EXPECT_LT(error, 1.0 / (N * N)); // second order
+    }
+}
+
+TEST(Solver, TinyCoefficientsDoNotChangeTheSolution)
+{
+    for (int N : {20, 600}) {
+        const auto m  = createMesh1D(N, 1.0 * N).MS;
+        auto       BC = createBC(m);
+        setDirichlet(BC.Left, 1.0);
+        setDirichlet(BC.Right, 0.0);
+        const auto bc = boundaryCondition(BC);
+        for (double D : {1.0, 1e-13, 1e-16, 1e-20}) {
+            SCOPED_TRACE("N " + std::to_string(N) + " D " + std::to_string(std::log10(D)));
+            const SpMat    M = std::get<0>(bc) - diffusionTerm(createFaceVariable(m, D));
+            const MatrixXd T = interiorValues(solvePDE(m, M, std::get<1>(bc)));
+            for (int i = 0; i < N; ++i) ASSERT_NEAR(T(i, 0), 1.0 - (i + 0.5) / N, 1e-10);
+        }
+    }
+}
+
+TEST(Solver, FailuresAreReported)
+{
+    const auto     m = createMesh1D(600, 1.0).MS;
+    const SpMat    zero(602, 602);
+    const VectorXd ones = VectorXd::Ones(602);
+    EXPECT_THROW(solvePDE(m, zero, ones), std::runtime_error);
+    EXPECT_THROW(solvePDE(m, diffusionTerm(createFaceVariable(m, std::nan(""))), ones), std::runtime_error);
+    // Closed domain without a time term: constants are in the null space.
+    const SpMat closed = std::get<0>(boundaryCondition(createBC(m))) - diffusionTerm(createFaceVariable(m, 1.0));
+    EXPECT_THROW(solvePDE(m, closed, ones), std::runtime_error);
+    EXPECT_THROW(solvePDE(createMesh1D(5, 1.0).MS, zero, ones), std::invalid_argument); // wrong mesh
+    EXPECT_THROW(splitCells(m, VectorXd::Ones(603)), std::invalid_argument);
+}
+
+// ---------------------------------------------------------------------------
+// Rhie-Chow interpolation
+// ---------------------------------------------------------------------------
+namespace {
+
+/** Cell gradient of P as two cell fields with zero-gradient ghosts. */
+std::pair<CellVariable, CellVariable> cellGradient(const CellVariable& P)
+{
+    const auto g = gradientCellTerm(P);
+    return {createCellVariable(P.Domain, g.Xvalue), createCellVariable(P.Domain, g.Yvalue)};
+}
+
+} // namespace
+
+TEST(RhieChow, LinearPressureLeavesTheAveragedVelocity)
+{
+    const auto m = createMesh2D(6, 5, 3.0, 1.0).MS;
+    const auto U = scrambledCells(m, -1.0, 1.0), V = 2.0 * U, aP = scrambledCells(m, 1.0, 2.0);
+    auto       P = createCellVariable(m, 0.0);
+    for (int i = 0; i < 8; ++i)
+        for (int j = 0; j < 7; ++j) P.Value(i, j) = 3.0 * i - 2.0 * j;
+
+    const auto grad = cellGradient(P);
+    const auto face = RhieChow(U, V, aP, aP, P, grad.first, grad.second);
+    const auto u = arithmeticMean(U), v = arithmeticMean(V);
+    EXPECT_LT((face.Xvalue - u.Xvalue).middleRows(1, 5).cwiseAbs().maxCoeff(), 1e-12);
+    EXPECT_LT((face.Yvalue - v.Yvalue).middleCols(1, 4).cwiseAbs().maxCoeff(), 1e-12);
+    // Closed cavity: nothing crosses the walls.
+    EXPECT_EQ(face.Xvalue.row(0).cwiseAbs().sum() + face.Xvalue.row(6).cwiseAbs().sum(), 0.0);
+    EXPECT_EQ(face.Yvalue.col(0).cwiseAbs().sum() + face.Yvalue.col(5).cwiseAbs().sum(), 0.0);
+}
+
+// A checkerboard pressure has no cell-centred gradient, but the face velocities must see it.
+TEST(RhieChow, CheckerboardPressureIsDetected)
+{
+    const auto   m  = createMesh2D(6, 6, 3.0, 1.5).MS;
+    const double dx = 0.5, dy = 0.25, aP = 4.0;
+    const auto   zero = createCellVariable(m, 0.0), a = createCellVariable(m, aP);
+    auto         P    = zero;
+    for (int i = 0; i < 8; ++i)
+        for (int j = 0; j < 8; ++j) P.Value(i, j) = (i + j) % 2 ? 1.0 : -1.0;
+
+    const auto grad = cellGradient(P);
+    EXPECT_LT(interiorValues(grad.first).cwiseAbs().maxCoeff(), 1e-12);
+    const auto face = RhieChow(zero, zero, a, a, P, grad.first, grad.second);
+    // Face (i, j) lies between padded cells i and i + 1 of row j + 1.
+    for (int i = 1; i < 6; ++i)
+        for (int j = 1; j < 5; ++j) {
+            const double jump = P.Value(i + 1, j + 1) - P.Value(i, j + 1);
+            EXPECT_NEAR(face.Xvalue(i, j), -dx * dy / aP * jump / dx, 1e-12);
+            const double jumpY = P.Value(j + 1, i + 1) - P.Value(j + 1, i);
+            EXPECT_NEAR(face.Yvalue(j, i), -dx * dy / aP * jumpY / dy, 1e-12);
+        }
+    EXPECT_THROW(RhieChow(zero, zero, a, a, createCellVariable(createMeshRadial2D(6, 6, 1.0, 1.0).MS, 0.0),
+                          zero, zero),
+                 std::invalid_argument);
+}

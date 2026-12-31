@@ -84,7 +84,27 @@ M_{PP} \mathrel{+}= \frac{\alpha}{\Delta t},\quad
 b_P \mathrel{+}= \frac{\alpha}{\Delta t}\phi_P^n
 \f]
 
-Returns `(SpMat, VectorXd)` like boundary conditions.
+Returns `(SpMat, VectorXd)` like boundary conditions. \(\alpha\) is a number or a `CellVariable`, for example porosity or heat capacity.
+
+## Cell-centred gradient (`gradientCellTerm`)
+
+`gradientTerm` gives the gradient on faces. `gradientCellTerm` gives it at cell centres, from face values interpolated by `linearMean`:
+
+\f[
+\left(\nabla\phi\right)_P = \frac{\phi_e-\phi_w}{h\,\Delta x_P}
+\f]
+
+where \(h\) converts an angle to a length. The result is a `CellVector`.
+
+## Pressure-velocity coupling (`RhieChow`)
+
+On a collocated grid, averaging the cell velocities to the faces hides a checkerboard pressure. `RhieChow` adds the difference between the averaged cell gradient and the face gradient of the pressure:
+
+\f[
+u_f = \overline{u}_f + \frac{V}{\overline{a_P}}\left(\overline{\frac{\partial p}{\partial x}}-\left.\frac{\partial p}{\partial x}\right|_f\right)
+\f]
+
+It follows MATLAB `RhieChow.m`: Cartesian 2D, no flow through the domain boundary, and no correction in the cells along walls parallel to the velocity component.
 
 ## Convection schemes
 

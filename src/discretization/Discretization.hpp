@@ -89,6 +89,8 @@ convectionTvdTerm2D(const FaceVariable& u, const CellVariable& phi, const std::s
  * @return `(M_trans, b_trans)` — add to system matrix and RHS.
  */
 std::tuple<SpMat, VectorXd> transientTerm(const CellVariable& phi_old, double dt, double alfa = 1.0);
+/** @overload Coefficient that varies from cell to cell, such as porosity. */
+std::tuple<SpMat, VectorXd> transientTerm(const CellVariable& phi_old, double dt, const CellVariable& alfa);
 
 /**
  * @brief Linear source \(k\phi\) — diagonal matrix from coefficient field \p k.
@@ -109,6 +111,14 @@ VectorXd constantSourceTerm(const CellVariable& phi);
 
 /** @brief Face gradient \(\nabla\phi\) using ghost values (calculus). */
 FaceVariable gradientTerm(const CellVariable& phi);
+
+/**
+ * @brief Gradient at cell centres, from linearly interpolated face values.
+ *
+ * Needs ghost values that satisfy the boundary conditions. On non-uniform meshes the
+ * result is exact for linear fields.
+ */
+CellVector gradientCellTerm(const CellVariable& phi);
 
 /** @brief Divergence of a face flux \(\nabla\cdot\mathbf{F}\) as an RHS vector (calculus). */
 VectorXd divergenceTerm(const FaceVariable& F);

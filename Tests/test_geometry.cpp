@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include "cfvtool.h"
+#include "test_helpers.hpp"
 
 #include <cmath>
 #include <functional>
@@ -12,91 +13,6 @@
 using namespace CFVTool;
 
 namespace {
-
-VectorXd faces(double start, const std::vector<double>& widths)
-{
-    VectorXd f(widths.size() + 1);
-    f(0) = start;
-    for (std::size_t i = 0; i < widths.size(); ++i) f(i + 1) = f(i) + widths[i];
-    return f;
-}
-
-struct NamedMesh
-{
-    std::string   name;
-    MeshStructure mesh;
-};
-
-int rankOf(const MeshStructure& m) { return static_cast<int>(m.Dimension); }
-
-/** One small non-uniform mesh per geometry. The radius starts away from the axis. */
-std::vector<NamedMesh> allMeshes()
-{
-    VectorXd r = faces(0.5, {0.1, 0.25, 0.15, 0.3, 0.2, 0.1});
-    VectorXd y = faces(0.4, {0.2, 0.1, 0.3, 0.15, 0.2});
-    VectorXd z = faces(0.0, {0.3, 0.2, 0.4, 0.1});
-    return {{"Cartesian1D", createMesh1D(r).MS},
-            {"Cylindrical1D", createMeshCylindrical1D(r).MS},
-            {"Spherical1D", createMeshSpherical1D(r).MS},
-            {"Cartesian2D", createMesh2D(r, y).MS},
-            {"Cylindrical2D", createMeshCylindrical2D(r, y).MS},
-            {"Radial2D", createMeshRadial2D(r, y).MS},
-            {"Cartesian3D", createMesh3D(r, y, z).MS},
-            {"Cylindrical3D", createMeshCylindrical3D(r, y, z).MS},
-            {"Spherical3D", createMeshSpherical3D(r, y, z).MS}};
-}
-
-/** Reproducible values in [lo, hi] without structure. */
-void scramble(MatrixXd& m, double lo, double hi, int seed)
-{
-    for (Eigen::Index i = 0; i < m.size(); ++i) {
-        const double s = std::sin(12.9898 * (i + 1) + 78.233 * seed) * 43758.5453;
-        m.data()[i]    = lo + (hi - lo) * (s - std::floor(s));
-    }
-}
-
-FaceVariable scrambledFaces(const MeshStructure& m, double lo, double hi)
-{
-    FaceVariable f = createFaceVariable(m, 0.0);
-    scramble(f.Xvalue, lo, hi, 1);
-    scramble(f.Yvalue, lo, hi, 2);
-    scramble(f.Zvalue, lo, hi, 3);
-    return f;
-}
-
-CellVariable scrambledCells(const MeshStructure& m, double lo, double hi)
-{
-    CellVariable c = createCellVariable(m, 1.0);
-    scramble(c.Value, lo, hi, 4);
-    return c;
-}
-
-VectorXd flat(const CellVariable& c) { return VectorXd::Map(c.Value.data(), c.Value.size()); }
-
-FaceVariable multiply(FaceVariable a, const FaceVariable& b)
-{
-    a.Xvalue.array() *= b.Xvalue.array();
-    a.Yvalue.array() *= b.Yvalue.array();
-    a.Zvalue.array() *= b.Zvalue.array();
-    return a;
-}
-
-double maxError(const VectorXd& a, const VectorXd& b) { return (a - b).cwiseAbs().maxCoeff(); }
-
-std::vector<sBC*> sides(BoundaryCondition& BC)
-{
-    std::vector<sBC*> s = {&BC.Left, &BC.Right};
-    if (rankOf(BC.Domain) > 1) s.insert(s.end(), {&BC.Bottom, &BC.Top});
-    if (rankOf(BC.Domain) > 2) s.insert(s.end(), {&BC.Back, &BC.Front});
-    return s;
-}
-
-void setDirichlet(sBC& side, double value)
-{
-    side.A.setZero();
-    side.B.setOnes();
-    side.C.setConstant(value);
-}
 
 /** Solve steady conduction in the radial direction and compare with \p exact(r). */
 double radialConductionError(const MeshStructure& m, const std::function<double(double)>& exact)
@@ -200,13 +116,13 @@ TEST(Geometry, MatrixOperatorsEqualDivergenceOfTheirFlux)
         const auto     u   = scrambledFaces(c.mesh, -1.0, 1.0);
         const VectorXd x   = flat(phi);
 
-        EXPECT_LT(maxError(diffusionTerm(D) * x, divergenceTerm(multiply(D, gradientTerm(phi)))), 1e-9);
-        EXPECT_LT(maxError(convectionTerm(u) * x, divergenceTerm(multiply(u, linearMean(phi)))), 1e-10);
-        EXPECT_LT(maxError(convectionUpwindTerm(u) * x, divergenceTerm(multiply(u, upwindMean(phi, u)))), 1e-10);
+        EXPECT_LT(maxError(diffusionTerm(D) * x, divergenceTerm(D * gradientTerm(phi))), 1e-9);
+        EXPECT_LT(maxError(convectionTerm(u) * x, divergenceTerm(u * linearMean(phi))), 1e-10);
+        EXPECT_LT(maxError(convectionUpwindTerm(u) * x, divergenceTerm(u * upwindMean(phi, u))), 1e-10);
 
         auto           tvd  = convectionTvdTerm(u, phi, "VanLeer");
         const VectorXd left = std::get<0>(tvd) * x - std::get<1>(tvd);
-        EXPECT_LT(maxError(left, divergenceTerm(multiply(u, tvdMean(phi, u, "VanLeer")))), 1e-10);
+        EXPECT_LT(maxError(left, divergenceTerm(u * tvdMean(phi, u, "VanLeer"))), 1e-10);
         EXPECT_GT(std::get<1>(tvd).cwiseAbs().maxCoeff(), 1e-3); // the correction is active
     }
 }

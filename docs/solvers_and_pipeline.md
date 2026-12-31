@@ -12,12 +12,27 @@ where \(\boldsymbol{\phi}\) includes ghost-cell unknowns. `solvePDE` (`solvers/S
 
 ## solvePDE algorithm
 
-1. If `M.rows() < 500`: convert to dense and solve with column-pivoted QR (robust for small tutorial grids).
-2. Else: `Eigen::SparseLU` factorization and back-substitution.
-3. Map solution vector back to `(Nx+2)×(Ny+2)` layout (or 3D flat vector).
-4. Return `CellVariable(mesh, phival)`.
+1. Scale rows and columns to a largest entry of 1, so that equations with very small coefficients are not mistaken for empty ones.
+2. If `M.rows() < 500`: convert to dense and solve with column-pivoted QR (robust for small tutorial grids).
+3. Else: `Eigen::SparseLU` factorization and back-substitution.
+4. Map solution vector back to `(Nx+2)×(Ny+2)` layout (or 3D flat vector).
+5. Return `CellVariable(mesh, phival)`.
+
+A failed solve throws `std::runtime_error`. Catch it in a Newton loop to retry with a smaller time step.
 
 For repeated transient steps with fixed mesh and coefficients, factorize once outside and reuse the solver (future optimization).
+
+## Coupled equations
+
+Equations that share a mesh are joined with `blockMatrix` and `blockVector`, and `solveBlockPDE` returns one field per unknown. MATLAB `M = [Mpp Mps; Msp Mss]; x = M\[bp; bs]` becomes:
+
+```cpp
+SpMat    M = blockMatrix({{Mpp, Mps}, {Msp, Mss}});
+VectorXd b = blockVector({bp, bs});
+auto     x = solveBlockPDE(mesh, M, b);   // x[0] = pressure, x[1] = saturation
+```
+
+`SpMat()` stands for a block of zeros.
 
 ## solveExplicitPDE
 
@@ -27,7 +42,7 @@ One explicit Euler update:
 \boldsymbol{\phi}^{n+1} = \boldsymbol{\phi}^{n} + \Delta t\,\mathbf{RHS}
 \f]
 
-Then `createCellVariable` reapplies `cellBoundary` so ghosts satisfy BC before the next flux evaluation.
+A fifth argument \(\alpha\) (for example porosity) divides \(\mathbf{RHS}\) cell by cell. Then `createCellVariable` reapplies `cellBoundary` so ghosts satisfy BC before the next flux evaluation.
 
 ## Complete steady diffusion example
 
@@ -99,3 +114,6 @@ Fifteen tutorials in `Examples/` mirror `matlab/Examples/Tutorial/`. Each writes
 | Diffusion stencil | `Tests/test_diffusion.cpp` |
 | Full solve | `Tests/test_solver.cpp` |
 | Multi-geometry loop | `Tests/integration_uniform_test.cpp` |
+| Field arithmetic, integrals, variable coefficients | `Tests/test_field_operations.cpp` |
+| Block systems, scaling, Rhie-Chow | `Tests/test_coupled_systems.cpp` |
+| Relative permeability, capillary pressure | `Tests/test_two_phase_flow.cpp` |

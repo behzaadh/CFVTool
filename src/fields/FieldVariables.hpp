@@ -11,10 +11,13 @@
  * @see harmonicMean, createCellVariable, cellBoundary
  */
 
+// Before the guard on purpose: cfvtool.h includes this header, and the module headers after
+// it need the field types. This makes every module header usable as the first include.
+#include "cfvtool.h"
+
 #ifndef CFVTOOL_FIELDS_H
 #define CFVTOOL_FIELDS_H
 
-#include "cfvtool.h"
 #include <functional>
 #include <string>
 
@@ -164,6 +167,12 @@ FaceVariable tvdMean(const CellVariable& phi, const FaceVariable& u, const std::
 
 /** @brief Extract interior cells without ghost layer. */
 MatrixXd interiorValues(const CellVariable& phi);
+
+/** @brief Volume of every cell, with zero-gradient ghosts. See `GridGeometry::volume`. */
+CellVariable cellVolume(const MeshStructure& mesh);
+
+/** @brief Integral of a cell field over the domain (sum of value times cell volume). */
+double domainInt(const CellVariable& phi);
 
 /** @} */ // cfvtool_fields
 

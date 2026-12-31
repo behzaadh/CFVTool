@@ -302,4 +302,22 @@ MatrixXd interiorValues(const CellVariable& phi)
     return result;
 }
 
+CellVariable cellVolume(const MeshStructure& mesh)
+{
+    const GridGeometry g(mesh);
+    MatrixXd           volume(g.interiorRows(), g.interiorCols());
+    double*            out = volume.data();
+    g.forEachCell([&](int i, int j, int k) { out[g.interior(i, j, k)] = g.volume(i, j, k); });
+    return createCellVariable(mesh, volume);
+}
+
+double domainInt(const CellVariable& phi)
+{
+    const GridGeometry g(phi.Domain);
+    const double*      cells = cellData(g, phi);
+    double             sum   = 0.0;
+    g.forEachCell([&](int i, int j, int k) { sum += g.volume(i, j, k) * cells[g.cell(i, j, k)]; });
+    return sum;
+}
+
 } // namespace CFVTool

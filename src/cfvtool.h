@@ -287,8 +287,12 @@ std::tuple<SpMat, VectorXd> boundaryConditionCylindrical3D(const BoundaryConditi
 } // namespace CFVTool
 
 #include "fields/FieldVariables.hpp"
+#include "fields/FieldOperations.hpp"
 #include "discretization/Discretization.hpp"
+#include "discretization/RhieChow.hpp"
 #include "solvers/SolvePDE.hpp"
+#include "solvers/BlockSystem.hpp"
+#include "physics/TwoPhaseFlow.hpp"
 #include "visualization/VtuWriter.hpp"
 
 #endif // CFVTOOL_H

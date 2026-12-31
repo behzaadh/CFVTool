@@ -169,6 +169,15 @@ std::tuple<SpMat, VectorXd> transientTerm(const CellVariable& phi_old, double dt
                            interiorVector(g, [&](Eigen::Index c) { return alfa * old[c] / dt; }));
 }
 
+std::tuple<SpMat, VectorXd> transientTerm(const CellVariable& phi_old, double dt, const CellVariable& alfa)
+{
+    const GridGeometry g(phi_old.Domain);
+    const double*      old = cellData(g, phi_old);
+    const double*      a   = cellData(g, alfa);
+    return std::make_tuple(interiorDiagonal(g, [&](Eigen::Index c) { return a[c] / dt; }),
+                           interiorVector(g, [&](Eigen::Index c) { return a[c] * old[c] / dt; }));
+}
+
 SpMat linearSourceTerm(const CellVariable& k)
 {
     const GridGeometry g(k.Domain);
@@ -204,6 +213,23 @@ FaceVariable gradientTerm(const CellVariable& phi)
         double*         out = faceComponent(grad, axis).data();
         g.forEachFace(axis, [&](Eigen::Index f, Eigen::Index lo, Eigen::Index hi, int q, int i, int j) {
             out[f] = (cells[hi] - cells[lo]) / (g.scale(axis, i, j) * 0.5 * (w[q] + w[q + 1]));
+        });
+    }
+    return grad;
+}
+
+CellVector gradientCellTerm(const CellVariable& phi)
+{
+    const GridGeometry g(phi.Domain);
+    const FaceVariable atFaces = linearMean(phi);
+
+    CellVector grad   = createCellVector(phi.Domain, 0.0);
+    MatrixXd*  out[3] = {&grad.Xvalue, &grad.Yvalue, &grad.Zvalue};
+    for (int axis = 0; axis < g.rank; ++axis) {
+        const double* face = faceData(g, atFaces, axis);
+        g.forEachCell([&](int i, int j, int k) {
+            const AxisStencil s = g.stencil(axis, i, j, k);
+            out[axis]->data()[g.interior(i, j, k)] = (face[s.faceHi] - face[s.faceLo]) / (s.scale * s.wP);
         });
     }
     return grad;

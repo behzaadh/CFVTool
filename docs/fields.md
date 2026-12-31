@@ -69,6 +69,31 @@ Central differencing (`convectionTerm`) uses a different discretization and does
 
 Returns the interior block without ghost layers — useful after `solvePDE` when exporting or plotting.
 
+## Field arithmetic
+
+`FieldOperations.hpp` gives cell fields, face fields and cell vectors the elementwise operators of the MATLAB classes. Both operands are fields of the same type, or one is a number:
+
+```cpp
+auto krw0   = 0.3 * SF + 1.0 * (1 - SF);          // blend two rock types
+auto uw     = -lambda_w * gradientTerm(p);        // Darcy velocity on faces
+auto mobile = (sw > 0.1) & (sw < 0.9);            // 0/1 field, not a bool
+```
+
+| MATLAB | C++ |
+|--------|-----|
+| `.*` `./` `.^` | `*` `/` `pow(a, b)` |
+| `&` `\|` `~` | `&` `\|` `!` |
+| `funceval(f, a, b)` on faces | `funceval(f, a, b)` |
+| `celleval(f, a, b)` on cells | `celleval(f, a, b)` |
+
+`f` receives one `double` per argument, and any argument after the first may be a plain number. Use a lambda to call a function that has default arguments, such as `pc_drain`.
+
+Operations include ghost values. Corner ghosts are always zero, so `a / b` leaves NaN there. No operator reads them, but take norms over `interiorValues`.
+
+## Volumes and integrals
+
+`cellVolume(mesh)` returns the volume of every cell and `domainInt(phi)` the sum of value times volume. The volumes are the ones used by `divergenceTerm`, so the integral of a divergence equals the net boundary flux. For `Spherical1D` this is the exact shell volume; MATLAB `cellVolume.m` uses the midpoint value \(4\pi r_P^2\Delta r\) there.
+
 ## Typical workflow
 
 ```cpp

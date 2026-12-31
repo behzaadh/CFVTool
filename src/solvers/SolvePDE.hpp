@@ -23,6 +23,18 @@ namespace CFVTool {
  */
 
 /**
+ * @brief Solve \(\mathbf{M}\mathbf{x}=\mathbf{b}\) for any square sparse system.
+ *
+ * Rows and columns are scaled first, so equations with very different units (pressure and
+ * saturation, or permeabilities near \f$10^{-15}\f$) can be solved together.
+ * Throws `std::runtime_error` if the matrix has NaN entries or an empty row, if the sparse
+ * factorization finds it singular, or if the solution is not finite.
+ *
+ * **Algorithm:** `M.rows() < 500` → dense QR; else `Eigen::SparseLU`.
+ */
+VectorXd solveLinearSystem(const SpMat& M, const VectorXd& RHS);
+
+/**
  * @brief Solve the sparse (or small dense) linear FV system.
  *
  * @param mesh Grid used to reshape the solution vector.
@@ -30,7 +42,7 @@ namespace CFVTool {
  * @param RHS Right-hand side \(\mathbf{b}\).
  * @return `CellVariable` with ghost cells included in `Value`.
  *
- * **Algorithm:** `M.rows() < 500` → dense QR; else `Eigen::SparseLU`.
+ * Uses `solveLinearSystem`. For coupled equations use `solveBlockPDE`.
  */
 CellVariable solvePDE(const MeshStructure& mesh, const SpMat& M, const VectorXd& RHS);
 
@@ -46,6 +58,9 @@ CellVariable solvePDE(const MeshStructure& mesh, const SpMat& M, const VectorXd&
  */
 CellVariable solveExplicitPDE(const CellVariable& phi_old, double dt,
                               const VectorXd& RHS, const BoundaryCondition& BC);
+/** @overload Update \(\phi^{n+1} = \phi^n + \Delta t\,\mathbf{RHS}/\alpha\) with a coefficient per cell. */
+CellVariable solveExplicitPDE(const CellVariable& phi_old, double dt, const VectorXd& RHS,
+                              const BoundaryCondition& BC, const CellVariable& alfa);
 
 /** @} */ // cfvtool_solvers
 
