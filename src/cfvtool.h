@@ -1,79 +1,119 @@
+/**
+ * @file cfvtool.h
+ * @brief Umbrella header: mesh generation, boundary conditions, and module includes.
+ *
+ * @details
+ * CFVTool solves structured-grid finite-volume discretizations of
+ * \f[
+ * \alpha \frac{\partial\phi}{\partial t}
+ * + \nabla\cdot(\mathbf{u}\phi)
+ * + \nabla\cdot(-\mathcal{D}\nabla\phi)
+ * + \beta\phi + \gamma = 0
+ * \f]
+ *
+ * **Book chapters:** @ref fv_fundamentals, @ref mesh_and_indexing,
+ * @ref boundary_conditions, @ref discretization_operators, @ref solvers_and_pipeline.
+ *
+ * Additional modules (included at the bottom of this file):
+ * - @ref cfvtool_fields — `CellVariable`, `FaceVariable`
+ * - @ref cfvtool_discretization — `diffusionTerm`, `convectionTerm`, …
+ * - @ref cfvtool_solvers — `solvePDE`
+ * - @ref cfvtool_visualization — `exportVtu`
+ */
+
 #ifndef CFVTOOL_H
 #define CFVTOOL_H
 
+#include "CFVTool_global.h"
+
 #include <iostream>
-
-#define _USE_MATH_DEFINES
-
-#define AreSame(X, Y) ((fabs((X)-(Y))) < std::numeric_limits<double>::epsilon())
+#include <tuple>
 
 #include <Eigen/Dense>
 #include <Eigen/Core>
 #include <Eigen/Sparse>
 
-namespace  CFVTool {
-// Eigen initialization
+namespace CFVTool {
+
 using Eigen::VectorXd;
 using Eigen::VectorXi;
 using Eigen::MatrixXd;
 using Eigen::Vector3i;
 
+/** @brief Eigen sparse matrix type used for all FV operators. */
 typedef Eigen::SparseMatrix<double> SpMat;
 
+/**
+ * @defgroup cfvtool_mesh Mesh generation
+ * @brief Structured mesh metrics: cell sizes, centers, face locations.
+ *
+ * A mesh stores \(N_x\times N_y\times N_z\) **interior** cells plus one ghost
+ * layer on each side. See @ref mesh_and_indexing.
+ * @{
+ */
+
+/**
+ * @brief Cell widths along each coordinate direction (includes ghost cells).
+ *
+ * For 1D, `X` has length \(N_x+2\); `Y` and `Z` are placeholders.
+ */
 struct CellSize
 {
     CellSize() {}
 
-    CellSize(unsigned int xCell,
-             unsigned int yCell,
-             unsigned int zCell);
+    CellSize(unsigned int xCell, unsigned int yCell, unsigned int zCell);
 
-    VectorXd X;
-    VectorXd Y;
-    VectorXd Z;
+    VectorXd X; ///< \(\Delta x\) per column index
+    VectorXd Y; ///< \(\Delta y\) per row index
+    VectorXd Z; ///< \(\Delta z\) per layer index
 };
 
-
+/** @brief Physical coordinates of cell centers \(x_P, y_P, z_P\). */
 struct CellCenters
 {
     CellCenters() {}
 
-    CellCenters(unsigned int xCell,
-                unsigned int yCell,
-                unsigned int zCell);
+    CellCenters(unsigned int xCell, unsigned int yCell, unsigned int zCell);
 
     VectorXd X;
     VectorXd Y;
     VectorXd Z;
 };
 
+/** @brief Physical coordinates of face centers (flux evaluation points). */
 struct FaceCenters
 {
     FaceCenters() {}
 
-    FaceCenters(unsigned int xCell,
-                unsigned int yCell,
-                unsigned int zCell);
+    FaceCenters(unsigned int xCell, unsigned int yCell, unsigned int zCell);
 
     VectorXd X;
     VectorXd Y;
     VectorXd Z;
 };
 
-/*!
- * \brief The MeshStructure struct creates mesh over defined domain
+/**
+ * @brief Complete description of a structured control-volume grid.
+ *
+ * | Member | Role |
+ * |--------|------|
+ * | `Dimension` | Geometry tag — @ref mesh_types |
+ * | `Dims` | `(Nx, Ny, Nz)` interior counts |
+ * | `Cellsize` | Metric spacing |
+ * | `Cellcenters`, `Facecenters` | Physical coordinates |
+ * | `Corners`, `Edges` | BC topology metadata |
  */
 struct MeshStructure
 {
     MeshStructure() {}
 
     MeshStructure(double       dimension,
-                  Vector3i   & dims,
-                  CellSize   & cellsize,
+                  Vector3i&    dims,
+                  CellSize&    cellsize,
                   CellCenters& cellcenters,
                   FaceCenters& facecenters,
-                  VectorXi   & corners,
-                  VectorXi   & edges);
+                  VectorXi&    corners,
+                  VectorXi&    edges);
 
     ~MeshStructure();
 
@@ -86,225 +126,108 @@ struct MeshStructure
     VectorXi    Edges;
 };
 
-/*!
- * \brief The createMesh struct is a parent class for all createMesh structures
- */
+/** @brief Base wrapper returning `MS` for all `createMesh*` factories. */
 struct createMesh
 {
     MeshStructure MS;
 };
 
-/*!
- * \brief The createMesh1D struct builds a uniform 1D mesh
- *
- * \see \ref(createMesh2D) and \ref(createMesh3D)
+/**
+ * @brief Uniform or face-list 1D Cartesian mesh on \([0,L_x]\).
+ * @param Nx Number of interior cells.
+ * @param Lx Domain length.
  */
 struct createMesh1D : createMesh
 {
-    /*!
-     * \brief createMesh1D builds a uniform 1D mesh
-     * \param Nx is the number of cells in x (horizontal) direction
-     * \param Lx is the domain length in x direction
-     */
-    createMesh1D(unsigned int Nx,
-                 double       Lx);
+    createMesh1D(unsigned int Nx, double Lx);
     createMesh1D(VectorXd& xFaceCenters);
 };
 
-
-/*!
- * \brief The createMesh2D struct builds a uniform 2D mesh
- *
- * \see \ref(createMesh1D) and \ref(createMesh3D)
+/**
+ * @brief 2D Cartesian mesh on \([0,L_x]\times[0,L_y]\).
  */
 struct createMesh2D : createMesh
 {
-    /*!
-     * \brief createMesh2D builds a uniform 2D mesh
-     * \param Nx is the number of cells in x (horizontal) direction
-     * \param Ny is the number of cells in y (vertical) direction
-     * \param Lx is the domain length in x direction
-     * \param Ly is the domain length in y direction
-     */
-    createMesh2D(unsigned int Nx,
-                 unsigned int Ny,
-                 double       Lx,
-                 double       Ly);
-    createMesh2D(VectorXd& xFaceCenters,
-                 VectorXd& yFaceCenters);
+    createMesh2D(unsigned int Nx, unsigned int Ny, double Lx, double Ly);
+    createMesh2D(VectorXd& xFaceCenters, VectorXd& yFaceCenters);
 };
 
-
-/*!
- * \brief The createMesh3D struct builds a uniform 2D mesh
- *
- * \see \ref(createMesh1D) and \ref(createMesh2D)
- */
+/** @brief 3D Cartesian mesh. */
 struct createMesh3D : createMesh
 {
-    /*!
-     * \brief createMesh3D builds a uniform 3D mesh
-     * \param Nx is the number of cells in x (horizontal) direction
-     * \param Ny is the number of cells in y (vertical) direction
-     * \param Nz is the number of cells in z (perpendicular) direction
-     * \param Lx is the domain length in x direction
-     * \param Ly is the domain length in y direction
-     * \param Lz is the domain length in y direction
-     */
-    createMesh3D(unsigned int Nx,
-                 unsigned int Ny,
-                 unsigned int Nz,
-                 double       Lx,
-                 double       Ly,
-                 double       Lz);
-    createMesh3D(VectorXd& xFaceCenters,
-                 VectorXd& yFaceCenters,
-                 VectorXd& zFaceCenters);
+    createMesh3D(unsigned int Nx, unsigned int Ny, unsigned int Nz,
+                 double Lx, double Ly, double Lz);
+    createMesh3D(VectorXd& xFaceCenters, VectorXd& yFaceCenters, VectorXd& zFaceCenters);
 };
 
-/*!
- * \brief The CreateMeshCylindrical1D struct builds a uniform 1D mesh (1D axial
- * symmetry)
- * \see CreateMeshCylindrical2D and CreateMeshCylindrical3D
- */
+/** @brief 1D mesh in cylindrical radius \(r\) (`eCylindrical_1D`). */
 struct createMeshCylindrical1D : createMesh
 {
-    /*!
-     * \brief CreateMeshCylindrical1D
-     * \param Nr is the number of cells in r (radial) direction
-     * \param Lr is the domain radius in r direction
-     */
-    createMeshCylindrical1D(unsigned int Nr,
-                            double       Lr);
+    createMeshCylindrical1D(unsigned int Nr, double Lr);
     createMeshCylindrical1D(VectorXd& rFacelocation);
 };
 
-/*!
- * \brief The CreateMeshCylindrical1D struct bbuilds a uniform 2D mesh on a
- * cylindrical coordinate
- * \see CreateMeshCylindrical1D and CreateMeshCylindrical3D
- */
+/** @brief 2D axisymmetric \((r,z)\) mesh (`eCylindrical_2D`). */
 struct createMeshCylindrical2D : createMesh
 {
-    /*!
-     * \brief createMeshCylindrical2D
-     * \param Nr is the number of cells in r (radial) direction
-     * \param Ny is the number of cells in y (vertical) direction
-     * \param Lr is the domain radius in r direction
-     * \param Ly is the domain radius in y direction
-     */
-    createMeshCylindrical2D(unsigned int Nr,
-                            unsigned int Ny,
-                            double       Lr,
-                            double       Ly);
-    createMeshCylindrical2D(VectorXd& rFacelocation,
-                            VectorXd& yFacelocation);
+    createMeshCylindrical2D(unsigned int Nr, unsigned int Ny, double Lr, double Ly);
+    createMeshCylindrical2D(VectorXd& rFacelocation, VectorXd& yFacelocation);
 };
 
-/*!
- * \brief The CreateMeshCylindrical3D struct builds a uniform 3D mesh (1D axial
- * symmetry)
- * \see CreateMeshCylindrical1D and CreateMeshCylindrical2D
- */
+/** @brief 3D cylindrical mesh (`eCylindrical_3D`). */
 struct createMeshCylindrical3D : createMesh
 {
-    /*!
-     * \brief createMeshCylindrical3D
-     * \param Nr is the number of cells in r (radial) direction
-     * \param Ny is the number of cells in y (vertical) direction
-     * \param Ny is the number of cells in z (perpendicular) direction
-     * \param Lr is the domain radius in r direction
-     * \param Ly is the domain radius in y direction
-     * \param Ly is the domain radius in z direction
-     */
-    createMeshCylindrical3D(unsigned int Nr,
-                            unsigned int Ny,
-                            unsigned int Nz,
-                            double       Lr,
-                            double       Ly,
-                            double       Lz);
-    createMeshCylindrical3D(VectorXd& rFacelocation,
-                            VectorXd& yFacelocation,
+    createMeshCylindrical3D(unsigned int Nr, unsigned int Ny, unsigned int Nz,
+                            double Lr, double Ly, double Lz);
+    createMeshCylindrical3D(VectorXd& rFacelocation, VectorXd& yFacelocation,
                             VectorXd& zFacelocation);
 };
 
-/*!
- * \brief The createMeshSpherical1D struct builds a uniform 1D mesh (1D axial
- * symmetry)
- * \see createMeshRadial2D and createMeshSpherical3D
- */
+/** @brief 1D spherical radial mesh (`eSpherical_1D`). */
 struct createMeshSpherical1D : createMesh
 {
-    /*!
-     * \brief createMeshSpherical1D
-     * \param Nr is the number of cells in r (radial) direction
-     * \param Lr is the domain radius in r direction
-     */
-    createMeshSpherical1D(unsigned int Nr,
-                          double       Lr);
+    createMeshSpherical1D(unsigned int Nr, double Lr);
     createMeshSpherical1D(VectorXd& rFacelocation);
 };
 
-/*!
- * \brief The createMeshRadial2D struct builds a uniform 2D mesh on a
- * cylindrical coordinate
- * \see createMeshSpherical1D and createMeshSpherical3D
- */
+/** @brief 2D polar \((r,\theta)\) mesh (`eRadial_2D`). */
 struct createMeshRadial2D : createMesh
 {
-    /*!
-     * \brief createMeshCylindrical2D
-     * \param Nr is the number of cells in r (radial) direction
-     * \param Ntetta is the number of cells in tetta direction
-     * \param Lr is the domain radius in r direction
-     * \param Ltetta is the domain radius in tetta direction
-     */
-    createMeshRadial2D(unsigned int Nr,
-                       unsigned int Ntetta,
-                       double       Lr,
-                       double       Ltetta);
-    createMeshRadial2D(VectorXd& rFacelocation,
-                       VectorXd& tettaFacelocation);
+    createMeshRadial2D(unsigned int Nr, unsigned int Ntetta, double Lr, double Ltetta);
+    createMeshRadial2D(VectorXd& rFacelocation, VectorXd& tettaFacelocation);
 };
 
-/*!
- * \brief The createMeshSpherical3D struct builds a uniform 3D mesh
- * \see createMeshSpherical1D and createMeshRadial2D
- */
+/** @brief 3D spherical mesh (`eSpherical_3D`). */
 struct createMeshSpherical3D : createMesh
 {
-    /*!
-     * \brief createMeshSpherical3D
-     * \param Nr is the number of cells in r (radial) direction
-     * \param Ntetta is the number of cells in y (vertical) direction
-     * \param Nphy is the number of cells in z (perpendicular) direction
-     * \param Lr is the domain radius in r direction
-     * \param Ltetta is the domain radius in y direction
-     * \param Lphy is the domain radius in z direction
-     */
-    createMeshSpherical3D(unsigned int Nr,
-                          unsigned int Ntetta,
-                          unsigned int Nphy,
-                          double       Lr,
-                          double       Ltetta,
-                          double       Lphy);
-    createMeshSpherical3D(VectorXd& rFacelocation,
-                          VectorXd& tettaFacelocation,
+    createMeshSpherical3D(unsigned int Nr, unsigned int Ntetta, unsigned int Nphy,
+                          double Lr, double Ltetta, double Lphy);
+    createMeshSpherical3D(VectorXd& rFacelocation, VectorXd& tettaFacelocation,
                           VectorXd& phyFacelocation);
 };
 
-/*!
- * \brief The sBC struct contains the following equation
- * \latexonly a.\grad(\phi)+b.\phi=c
+/** @} */ // cfvtool_mesh
+
+/**
+ * @defgroup cfvtool_boundary Boundary conditions
+ * @brief Robin BC specification and sparse matrix assembly.
+ *
+ * General face condition: \f$A\,\partial\phi/\partial n + B\,\phi = C\f$.
+ * See @ref boundary_conditions.
+ * @{
+ */
+
+/**
+ * @brief Coefficients for one boundary face (or edge in 2D/3D).
+ *
+ * `A`, `B`, `C` have one row per tangential index. `Periodic` enables
+ * periodic coupling instead of Robin data.
  */
 struct sBC
 {
     sBC() {}
 
-    sBC(MatrixXd& a,
-        MatrixXd& b,
-        MatrixXd& c,
-        bool    & periodic);
+    sBC(MatrixXd& a, MatrixXd& b, MatrixXd& c, bool& periodic);
 
     MatrixXd A;
     MatrixXd B;
@@ -312,20 +235,22 @@ struct sBC
     bool     Periodic;
 };
 
-/*!
- * \brief The BoundaryCondition struct creates mesh over defined domain
+/**
+ * @brief Full boundary description for a mesh.
+ *
+ * 1D uses `Left`/`Right`; 2D adds `Top`/`Bottom`; 3D adds `Back`/`Front`.
  */
 struct BoundaryCondition
 {
     BoundaryCondition() {}
 
     BoundaryCondition(MeshStructure& domain,
-                      sBC          & left,
-                      sBC          & right,
-                      sBC          & bottom,
-                      sBC          & top,
-                      sBC          & back,
-                      sBC          & front);
+                      sBC&           left,
+                      sBC&           right,
+                      sBC&           bottom,
+                      sBC&           top,
+                      sBC&           back,
+                      sBC&           front);
 
     ~BoundaryCondition() {}
 
@@ -338,99 +263,32 @@ struct BoundaryCondition
     sBC           Front;
 };
 
-/*!
- * \brief The createBC function creates a boundary condition structure from a
- * mesh structure. The default boundary conditions on all boundaries are
- * Neumann. The index of each boundary condition is defined as:
- *      1:	Dirichlet
- *      2:	Neumann
- *      3:	Mixed
- */
+/** @brief Initialize BC structure with zero Robin coefficients for mesh geometry. */
 BoundaryCondition createBC(const MeshStructure& m);
+BoundaryCondition createBC1D(const MeshStructure& m);
+BoundaryCondition createBC2D(const MeshStructure& m);
+BoundaryCondition createBC3D(const MeshStructure& m);
 
-
-/*!
- * \brief The createBC function creates a boundary condition structure from a
- * mesh structure. The default boundary conditions on all boundaries are
- * Neumann. The index of each boundary condition is defined as:
- *      1:	Dirichlet
- *      2:	Neumann
- *      3:	Mixed
- */
-BoundaryCondition                createBC1D(const MeshStructure& m);
-
-/*!
- * \brief The createBC function creates a boundary condition structure from a
- * mesh structure. The default boundary conditions on all boundaries are
- * Neumann. The index of each boundary condition is defined as:
- *      1:	Dirichlet
- *      2:	Neumann
- *      3:	Mixed
- */
-BoundaryCondition                createBC2D(const MeshStructure& m);
-
-/*!
- * \brief The createBC function creates a boundary condition structure from a
- * mesh structure. The default boundary conditions on all boundaries are
- * Neumann. The index of each boundary condition is defined as:
- *      1:	Dirichlet
- *      2:	Neumann
- *      3:	Mixed
- */
-BoundaryCondition                createBC3D(const MeshStructure& m);
-
-/*!
- * \brief boundaryCondition creates the matrix of coefficient and RHS vector
- * \param BC is a struct of BoundaryCondition
- * \return BCMatrix:an square sparse matrix and BCRHS: a column vector of values
+/**
+ * @brief Assemble boundary operator \f$\mathbf{M}_{bc}\f$ and RHS \f$\mathbf{b}_{bc}\f$.
+ * @param BC Boundary data (must match mesh dimension).
+ * @return Tuple `(SpMat, VectorXd)` added to total system.
+ * @see boundaryCondition1D, boundaryCondition2D, boundaryCondition3D
  */
 std::tuple<SpMat, VectorXd> boundaryCondition(const BoundaryCondition& BC);
+std::tuple<SpMat, VectorXd> boundaryCondition1D(const BoundaryCondition& BC);
+std::tuple<SpMat, VectorXd> boundaryCondition2D(const BoundaryCondition& BC);
+std::tuple<SpMat, VectorXd> boundaryConditionRadial2D(const BoundaryCondition& BC);
+std::tuple<SpMat, VectorXd> boundaryCondition3D(const BoundaryCondition& BC);
+std::tuple<SpMat, VectorXd> boundaryConditionCylindrical3D(const BoundaryCondition& BC);
 
-/*!
- * \brief boundaryCondition1D It creates the matrix of coefficient based on the
- * BC structure provided by the user. It also generates the right hand side
- * vector of the linear system of equations
- * \param BC is a struct of BoundaryCondition
- * \return BCMatrix:an square sparse matrix and BCRHS: a column vector of values
- */
-std::tuple<SpMat, VectorXd>boundaryCondition1D(const BoundaryCondition& BC);
+/** @} */ // cfvtool_boundary
 
-/*!
- * \brief boundaryCondition2D It creates the matrix of coefficient based on the
- * BC structure provided by the user. It also generates the right hand side
- * vector of the linear system of equations
- * \param BC is a struct of BoundaryCondition
- * \return BCMatrix:an square sparse matrix and BCRHS: a column vector of values
- */
-std::tuple<SpMat, VectorXd>boundaryCondition2D(const BoundaryCondition& BC);
+} // namespace CFVTool
 
-/*!
- * \brief boundaryConditionRadial2D It creates the matrix of coefficient based
- * on the
- * BC structure provided by the user. It also generates the right hand side
- * vector of the linear system of equations
- * \param BC is a struct of BoundaryCondition
- * \return BCMatrix:an square sparse matrix and BCRHS: a column vector of values
- */
-std::tuple<SpMat, VectorXd>boundaryConditionRadial2D(const BoundaryCondition& BC);
+#include "fields/FieldVariables.hpp"
+#include "discretization/Discretization.hpp"
+#include "solvers/SolvePDE.hpp"
+#include "visualization/VtuWriter.hpp"
 
-/*!
- * \brief boundaryCondition3D It creates the matrix of coefficient based on the
- * BC structure provided by the user. It also generates the right hand side
- * vector of the linear system of equations
- * \param BC is a struct of BoundaryCondition
- * \return BCMatrix:an square sparse matrix and BCRHS: a column vector of values
- */
-std::tuple<SpMat, VectorXd>boundaryCondition3D(const BoundaryCondition& BC);
-
-/*!
- * \brief boundaryConditionCylindrical3D It creates the matrix of coefficient
- * based on the
- * BC structure provided by the user. It also generates the right hand side
- * vector of the linear system of equations
- * \param BC is a struct of BoundaryCondition
- * \return BCMatrix:an square sparse matrix and BCRHS: a column vector of values
- */
-std::tuple<SpMat, VectorXd>boundaryConditionCylindrical3D(const BoundaryCondition& BC);
-}
 #endif // CFVTOOL_H

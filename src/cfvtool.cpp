@@ -1,5 +1,25 @@
+/**
+ * @file cfvtool.cpp
+ * @brief Structured mesh generation for Cartesian and curvilinear geometries.
+ *
+ * @details
+ * Each `createMesh*` constructor fills `MeshStructure` with:
+ * - uniform or user-specified face coordinates;
+ * - cell sizes as differences between adjacent faces;
+ * - cell centers at face midpoints;
+ * - `Dimension` tag from @ref cfvtool_core.
+ *
+ * Implementation reference: `matlab/MeshGeneration/`.
+ * Theory: @ref mesh_and_indexing.
+ */
+
 #include "cfvtool.h"
-#include <math.h>
+#include "CFVTool_global.h"
+#include <cmath>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 namespace  CFVTool {
 using Eigen::Index;
@@ -371,13 +391,13 @@ createMesh3D::createMesh3D(VectorXd& xFaceCenters, VectorXd& yFaceCenters, Vecto
 createMeshCylindrical1D::createMeshCylindrical1D(unsigned int Nr, double Lr)
 {
     MS           = createMesh1D(Nr, Lr).MS;
-    MS.Dimension = 1.8;
+    MS.Dimension = eCylindrical_1D;
 }
 
 createMeshCylindrical1D::createMeshCylindrical1D(VectorXd& rFacelocation)
 {
     MS           = createMesh1D(rFacelocation).MS;
-    MS.Dimension = 1.8;
+    MS.Dimension = eCylindrical_1D;
 }
 
 createMeshCylindrical2D::createMeshCylindrical2D(unsigned int Nr, unsigned int Ny, double Lr, double Ly)
@@ -425,13 +445,13 @@ createMeshCylindrical3D::createMeshCylindrical3D(VectorXd& rFacelocation,
 createMeshSpherical1D::createMeshSpherical1D(unsigned int Nr, double Lr)
 {
     MS           = createMesh1D(Nr, Lr).MS;
-    MS.Dimension = 1.8;
+    MS.Dimension = eSpherical_1D;
 }
 
 createMeshSpherical1D::createMeshSpherical1D(VectorXd& rFacelocation)
 {
     MS           = createMesh1D(rFacelocation).MS;
-    MS.Dimension = 1.8;
+    MS.Dimension = eSpherical_1D;
 }
 
 createMeshRadial2D::createMeshRadial2D(unsigned int Nr, unsigned int Ntetta, double Lr, double Ltetta)
@@ -505,429 +525,6 @@ createMeshSpherical3D::createMeshSpherical3D(VectorXd& rFacelocation,
     }
     MS           = createMesh3D(rFacelocation, tettaFacelocation, phyFacelocation).MS;
     MS.Dimension = 3.5;
-}
-
-sBC::sBC(MatrixXd& a, MatrixXd& b, MatrixXd& c, bool& periodic)
-{
-    A        = a;
-    B        = b;
-    C        = c;
-    Periodic = periodic;
-}
-
-BoundaryCondition::BoundaryCondition(MeshStructure& domain,
-                                     sBC          & left,
-                                     sBC          & right,
-                                     sBC          & bottom,
-                                     sBC          & top,
-                                     sBC          & back,
-                                     sBC          & front)
-{
-    Domain = domain;
-    Left   = left;
-    Right  = right;
-    Bottom = bottom;
-    Top    = top;
-    Back   = back;
-    Front  = front;
-}
-
-BoundaryCondition createBC(const MeshStructure& m)
-{
-    auto d = m.Dimension;
-
-    if (AreSame(d, 1) || AreSame(d, 1.5) || AreSame(d, 1.8)) return createBC1D(m);
-    else if (AreSame(d, 2) || AreSame(d, 2.5) || AreSame(d, 2.8)) return createBC2D(m);
-    else if (AreSame(d, 3) || AreSame(d, 3.2)) return createBC3D(m);
-    else return BoundaryCondition();
-}
-
-BoundaryCondition createBC1D(const MeshStructure& m)
-{
-    BoundaryCondition BC;
-
-    BC.Domain = m;
-    BC.Right.A.resize(1,1); BC.Right.A << 1;
-    BC.Right.B.resize(1, 1); BC.Right.B << 0;
-    BC.Right.C.resize(1, 1); BC.Right.C << 0;
-    BC.Right.Periodic = false;
-    BC.Left.A.resize(1, 1); BC.Left.A << 1;
-    BC.Left.B.resize(1, 1); BC.Left.B << 0;
-    BC.Left.C.resize(1, 1); BC.Left.C << 0;
-    BC.Left.Periodic = false;
-
-    return BC;
-}
-
-BoundaryCondition createBC2D(const MeshStructure& m)
-{
-    BoundaryCondition BC;
-
-    auto Nx = m.Dims[0];
-    auto Ny = m.Dims[1];
-
-    BC.Domain = m;
-
-    // Define the top, bottom, right, and left boundary conditions
-    // (default = Neumann, i.e., a = 1, b = 0, c = 0)
-    BC.Top.A        = MatrixXd::Ones(Nx, 1);
-    BC.Top.B        = MatrixXd::Zero(Nx, 1);
-    BC.Top.C        = MatrixXd::Zero(Nx, 1);
-    BC.Top.Periodic = false;
-
-    BC.Bottom.A        = MatrixXd::Ones(Nx, 1);
-    BC.Bottom.B        = MatrixXd::Zero(Nx, 1);
-    BC.Bottom.C        = MatrixXd::Zero(Nx, 1);
-    BC.Bottom.Periodic = false;
-
-    BC.Right.A        = MatrixXd::Ones(Ny, 1);
-    BC.Right.B        = MatrixXd::Zero(Ny, 1);
-    BC.Right.C        = MatrixXd::Zero(Ny, 1);
-    BC.Right.Periodic = false;
-
-    BC.Left.A        = MatrixXd::Ones(Ny, 1);
-    BC.Left.B        = MatrixXd::Zero(Ny, 1);
-    BC.Left.C        = MatrixXd::Zero(Ny, 1);
-    BC.Left.Periodic = false;
-
-    return BC;
-}
-
-BoundaryCondition createBC3D(const MeshStructure& m)
-{
-    BoundaryCondition BC;
-
-    auto Nx = m.Dims[0];
-    auto Ny = m.Dims[1];
-    auto Nz = m.Dims[2];
-
-    BC.Domain = m;
-
-    // Define the top, bottom, right, and left boundary conditions
-    // (default = Neumann, i.e., a = 1, b = 0, c = 0)
-    BC.Top.A        = MatrixXd::Ones(Nx, Nz);
-    BC.Top.B        = MatrixXd::Zero(Nx, Nz);
-    BC.Top.C        = MatrixXd::Zero(Nx, Nz);
-    BC.Top.Periodic = false;
-
-    BC.Bottom.A        = MatrixXd::Ones(Nx, Nz);
-    BC.Bottom.B        = MatrixXd::Zero(Nx, Nz);
-    BC.Bottom.C        = MatrixXd::Zero(Nx, Nz);
-    BC.Bottom.Periodic = false;
-
-    BC.Right.A        = MatrixXd::Ones(Ny, Nz);
-    BC.Right.B        = MatrixXd::Zero(Ny, Nz);
-    BC.Right.C        = MatrixXd::Zero(Ny, Nz);
-    BC.Right.Periodic = false;
-
-    BC.Left.A        = MatrixXd::Ones(Ny, Nz);
-    BC.Left.B        = MatrixXd::Zero(Ny, Nz);
-    BC.Left.C        = MatrixXd::Zero(Ny, Nz);
-    BC.Left.Periodic = false;
-
-    BC.Front.A        = MatrixXd::Ones(Nx, Ny);
-    BC.Front.B        = MatrixXd::Zero(Nx, Ny);
-    BC.Front.C        = MatrixXd::Zero(Nx, Ny);
-    BC.Front.Periodic = false;
-
-    BC.Back.A        = MatrixXd::Ones(Nx, Ny);
-    BC.Back.B        = MatrixXd::Zero(Nx, Ny);
-    BC.Back.C        = MatrixXd::Zero(Nx, Ny);
-    BC.Back.Periodic = false;
-
-    return BC;
-}
-
-std::tuple<SpMat, VectorXd>boundaryCondition(const BoundaryCondition& BC)
-{
-    double d = BC.Domain.Dimension;
-
-    if (AreSame(d, 1) || AreSame(d, 1.5) || AreSame(d, 1.8)) return boundaryCondition1D(BC);
-    else if (AreSame(d, 2) || AreSame(d, 2.5)) return boundaryCondition2D(BC);
-    else if (AreSame(d, 2.8)) return boundaryConditionRadial2D(BC);
-    else if (AreSame(d, 3)) return boundaryCondition3D(BC);
-    else if (AreSame(d, 3.2)) return boundaryConditionCylindrical3D(BC);
-    else return std::make_tuple(SpMat(), VectorXd());
-}
-
-std::tuple<SpMat, VectorXd>boundaryCondition1D(const BoundaryCondition& BC)
-{
-    // check BC validity
-    if ((BC.Left.A.size() < 1) || (BC.Left.B.size() < 1) || (BC.Left.C.size() < 1) ||
-        (BC.Right.A.size() < 1) || (BC.Right.B.size() < 1) || (BC.Right.C.size() < 1)) {
-        std::cerr << "boundary condition is not set properly" << std::endl;
-        return std::make_tuple(SpMat(), VectorXd());
-    }
-
-    // extract data from the mesh structure
-    auto     Nx     = BC.Domain.Dims[0];
-    double   dx_1   = BC.Domain.Cellsize.X[0];
-    double   dx_end = BC.Domain.Cellsize.X.tail(1)[0];
-    VectorXi G      = VectorXi::LinSpaced(Nx + 2, 0, Nx + 1);
-
-    // number of boundary nodes:
-    int nb = 8;
-
-    // define the vectors to be used for the creation of the sparse matrix
-    VectorXi ii = VectorXi::Zero(nb);
-    VectorXi jj= VectorXi::Zero(nb);
-    VectorXd s= VectorXd::Zero(nb);
-
-    // define the RHS column vector
-    VectorXd BCRHS= VectorXd::Zero(Nx + 2);
-    int q = 0;
-
-    // Assign values to the boundary condition matrix and the RHS vector based
-    // on the BC structure
-    if ((!BC.Right.Periodic) || (!BC.Left.Periodic)) {
-        // non-periodic  boundary condition
-        // Right boundary
-        size_t i = (Nx + 2) - 1;
-
-        // skip first counting, because in c++ we start counting index from 0
-//        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[i];
-        s[q]        = BC.Right.B(0, 0) / 2 + BC.Right.A(0, 0) / dx_end;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[i - 1];
-        s[q]        = BC.Right.B(0, 0) / 2 - BC.Right.A(0, 0) / dx_end;
-        BCRHS[G[i]] = BC.Right.C(0, 0);
-
-        // Left boundary
-        i           = 0;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[i + 1];
-        s[q]        = -(BC.Left.B(0, 0) / 2 + BC.Left.A(0, 0) / dx_1);
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[i];
-        s[q]        = -(BC.Left.B(0, 0) / 2 - BC.Left.A(0, 0) / dx_1);
-        BCRHS[G[i]] = -(BC.Left.C(0, 0));
-    }
-    else if ((BC.Right.Periodic) || (BC.Left.Periodic)) {
-        // periodic boundary  condition
-        // Right boundary
-        size_t i = (Nx + 2) - 1;
-
-//        q           = q;
-        ii[q]       = G[i];  jj[q] = G[i];  s[q] = 1;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[i - 1];  s[q] = -1;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[0]; s[q] = dx_end / dx_1;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[1]; s[q] = -dx_end / dx_1;
-        BCRHS[G[i]] = 0;
-
-        // Left boundary
-        i           = 0;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[i];  s[q] = 1;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[1];  s[q] = 1;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[Nx]; s[q] = -1;
-        q           = q + 1;
-        ii[q]       = G[i];  jj[q] = G[Nx + 1]; s[q] = -1;
-        BCRHS[G[i]] = 0;
-    }
-    q = q + 1;
-
-    // Build the sparse matrix of the boundary conditions
-    SpMat BCMatrix(Nx + 2, Nx + 2);
-    BCMatrix.reserve(VectorXi::Constant(Nx + 2, 2));
-
-    for (int i = 0; i < q; i++) BCMatrix.coeffRef(ii[i], jj[i]) = s[i];
-
-    // remove those zero inserted value
-    BCMatrix.makeCompressed();
-    return std::make_tuple(BCMatrix, BCRHS);
-}
-
-std::tuple<SpMat, VectorXd>boundaryCondition2D(const BoundaryCondition& BC)
-{
-    // extract data from the mesh structure
-    unsigned int Nx     = BC.Domain.Dims[0];
-    unsigned int Ny     = BC.Domain.Dims[1];
-    VectorXd G_temp = VectorXd::LinSpaced((Nx + 2) * (Ny + 2),0,(Nx + 2) * (Ny + 2)-1);
-    MatrixXd G = Eigen::Map<MatrixXd>(G_temp.data(),Nx+2, Ny+2);
-
-    auto dx_1   = BC.Domain.Cellsize.X[0];
-    auto dx_end = BC.Domain.Cellsize.X.tail(1)[0];
-    auto dy_1   = BC.Domain.Cellsize.Y[0];
-    auto dy_end = BC.Domain.Cellsize.Y.tail(1)[0];
-
-    // number of boundary nodes:
-    unsigned int nb = 8 * (Nx + Ny + 2);
-
-    // define the vectors to be used for the creation of the sparse matrix
-    VectorXi ii =VectorXi::Zero(nb);
-    VectorXi jj=VectorXi::Zero(nb);
-    VectorXd s=VectorXd::Zero(nb);
-
-    // define the RHS column vector
-    VectorXd BCRHS = VectorXd::Zero((Nx + 2) * (Ny + 2));
-
-    // assign value to the corner nodes (useless cells)
-//    q = 1:4;
-    ii.head(4) = BC.Domain.Corners.array() - 1;
-    jj.head(4) = BC.Domain.Corners.array() - 1;
-    s.head(4) = VectorXd::Constant(4,(BC.Top.B/2 + BC.Top.A/dy_end).maxCoeff());
-//    BCRHS(BC.Domain.Corners) = 0;
-
-    // Assign values to the boundary condition matrix and the RHS vector based
-    // on the BC structure
-
-    if ((!BC.Top.Periodic ) && (!BC.Bottom.Periodic)) {
-        // top boundary
-        unsigned int j=Ny+1;
-        VectorXi i = VectorXi::LinSpaced(Nx,1,Nx);
-        VectorXi q = 3+VectorXi::LinSpaced(Nx,1,Nx).array();
-        for (unsigned int idx = 0; idx < q.size(); ++idx) {
-            ii(q[idx]) = G(i[idx],j);
-            jj(q[idx]) = G(i[idx],j);
-            s(q[idx]) = BC.Top.B(idx,0)/2 + BC.Top.A(idx,0)/dy_end;
-        }
-        q.array() += q.tail(1)[0] - 3;
-
-        for (unsigned int idx = 0; idx < q.size(); ++idx) {
-            ii(q[idx]) = G(i[idx],j);
-            jj(q[idx]) = G(i[idx],j-1);
-            s(q[idx]) = BC.Top.B(idx,0)/2 + BC.Top.A(idx,0)/dy_end;
-        }
-        BCRHS.segment(G(1,j),Nx) = BC.Top.C.col(0).segment(0,Nx);
-
-        // Bottom boundary
-        j=1;
-//        i=2:Nx+1;
-        q = 3+VectorXi::LinSpaced(Nx,1,Nx).array();
-//        ii(q) = G(i,j);  jj(q) = G(i,j+1);  s(q) = -(BC.bottom.B/2 + BC.bottom.A/dy_1);
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,j); s(q) = -(BC.bottom.B/2 - BC.bottom.A/dy_1);
-//        BCRHS(G(i,j)) = -(BC.bottom.C);
-        for (unsigned int idx = 0; idx < q.size(); ++idx) {
-            ii(q[idx]) = G(i[idx],j);
-            jj(q[idx]) = G(i[idx],j+1);
-            s(q[idx]) = -1*(BC.Top.B(idx,0)/2 + BC.Top.A(idx,0)/dy_end);
-        }
-        q.array() += q.tail(1)[0] - 3;
-
-        for (unsigned int idx = 0; idx < q.size(); ++idx) {
-            ii(q[idx]) = G(i[idx],j);
-            jj(q[idx]) = G(i[idx],j);
-            s(q[idx]) = -1*(BC.Top.B(idx,0)/2 - BC.Top.A(idx,0)/dy_end);
-        }
-        BCRHS.segment(G(1,j),Nx) = -1*BC.Top.C.col(0).segment(0,Nx);
-    }
-    else if ((BC.Top.Periodic) || (BC.Bottom.Periodic)) {// periodic  boundary
-//        // top boundary
-//        j=Ny+2;
-//        i=2:Nx+1;
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,j);  s(q) = 1;
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,j-1);  s(q) = -1;
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,1); s(q) = dy_end/dy_1;
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,2); s(q) = -dy_end/dy_1;
-//        BCRHS(G(i,j)) = 0;
-
-//        // Bottom boundary
-//        j=1;
-//        i=2:Nx+1;
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,j);  s(q) = 1;
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,j+1);  s(q) = 1;
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,Ny+1); s(q) = -1;
-//        q = q(end)+(1:Nx);
-//        ii(q) = G(i,j);  jj(q) = G(i,Ny+2); s(q) = -1;
-//        BCRHS(G(i,j)) = 0;
-    }
-
-
-//    if (BC.right.periodic == 0) && (BC.left.periodic == 0)
-//        // Right boundary
-//        i=Nx+2;
-//        j=2:Ny+1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(i,j);  s(q) = BC.right.b/2 +
-// BC.right.a/dx_end;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(i-1,j); s(q) = BC.right.b/2 -
-// BC.right.a/dx_end;
-//        BCRHS(G(i,j)) = BC.right.c;
-
-//        // Left boundary
-//        i = 1;
-//        j=2:Ny+1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(i+1,j);  s(q) = -(BC.left.b/2 +
-// BC.left.a/dx_1);
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(i,j); s(q) = -(BC.left.b/2 -
-// BC.left.a/dx_1);
-//        BCRHS(G(i,j)) = -(BC.left.c);
-//    elseif (BC.right.periodic == 1) || (BC.left.periodic == 1) // periodic
-// boundary
-//        // Right boundary
-//        i=Nx+2;
-//        j=2:Ny+1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(i,j);  s(q) = 1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(i-1,j);  s(q) = -1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(1,j); s(q) = dx_end/dx_1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(2,j); s(q) = -dx_end/dx_1;
-//        BCRHS(G(i,j)) = 0;
-
-//        // Left boundary
-//        i = 1;
-//        j=2:Ny+1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(i,j);  s(q) = 1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(i+1,j);  s(q) = 1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(Nx+1,j); s(q) = -1;
-//        q = q(end)+(1:Ny);
-//        ii(q) = G(i,j);  jj(q) = G(Nx+2,j); s(q) = -1;
-//        BCRHS(G(i,j)) = 0;
-//    end
-//    // Build the sparse matrix of the boundary conditions
-//    BCMatrix = sparse(ii(1:q(end)), jj(1:q(end)), s(1:q(end)), ...
-//        (Nx+2)*(Ny+2), (Nx+2)*(Ny+2));
-
-    SpMat BCMatrix;
-
-    return std::make_tuple(BCMatrix, BCRHS);
-}
-
-std::tuple<SpMat, VectorXd>boundaryConditionRadial2D(const BoundaryCondition& BC)
-{
-    SpMat BCMatrix;
-    VectorXd BCRHS;
-
-    return std::make_tuple(BCMatrix, BCRHS);
-}
-
-std::tuple<SpMat, VectorXd>boundaryCondition3D(const BoundaryCondition& BC)
-{
-    SpMat BCMatrix;
-    VectorXd BCRHS;
-
-    return std::make_tuple(BCMatrix, BCRHS);
-}
-
-std::tuple<SpMat, VectorXd>boundaryConditionCylindrical3D(const BoundaryCondition& BC)
-{
-    SpMat BCMatrix;
-    VectorXd BCRHS;
-
-    return std::make_tuple(BCMatrix, BCRHS);
 }
 
 }

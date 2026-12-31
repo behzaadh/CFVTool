@@ -1,0 +1,19 @@
+PROJECT_NAME           = CFVTool
+PROJECT_NUMBER         = 1.0.0
+PROJECT_BRIEF          = "Finite volume toolbox for C++"
+OUTPUT_DIRECTORY       = @CMAKE_CURRENT_BINARY_DIR@/html
+INPUT                  = @CMAKE_SOURCE_DIR@/src \
+                         @CMAKE_SOURCE_DIR@/docs
+RECURSIVE              = YES
+FILE_PATTERNS          = *.h *.hpp *.cpp *.md
+USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
+GENERATE_LATEX         = NO
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+WARN_IF_UNDOCUMENTED   = NO
+USE_MATHJAX            = YES
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+GENERATE_TREEVIEW      = YES
+HTML_DYNAMIC_SECTIONS  = YES
+ALIASES                = "fvchapter=\ref"

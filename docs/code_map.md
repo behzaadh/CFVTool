@@ -1,0 +1,65 @@
+# Source code map {#code_map}
+
+This page ties each file under `src/` to the finite-volume concepts in the book chapters.
+
+## Header index
+
+| File | Doxygen group | Chapter |
+|------|---------------|---------|
+| `CFVTool_global.h` | @ref cfvtool_core | @ref mesh_types |
+| `cfvtool.h` | @ref cfvtool_mesh, @ref cfvtool_boundary | @ref mesh_and_indexing, @ref boundary_conditions |
+| `fields/FieldVariables.hpp` | @ref cfvtool_fields | @ref fields |
+| `discretization/Discretization.hpp` | @ref cfvtool_discretization | @ref discretization_operators |
+| `solvers/SolvePDE.hpp` | @ref cfvtool_solvers | @ref solvers_and_pipeline |
+| `visualization/VtuWriter.hpp` | @ref cfvtool_visualization | @ref visualization |
+| `internal/GridIndex.hpp` | — | @ref mesh_and_indexing |
+| `internal/SparseAssembly.hpp` | — | @ref sparse_assembly |
+
+## Implementation files
+
+| File | What it implements |
+|------|-------------------|
+| `cfvtool.cpp` | All `createMesh*` constructors |
+| `boundary/BoundaryCondition.cpp` | `createBC*`, `boundaryCondition*` sparse assembly |
+| `fields/FieldVariables.cpp` | `createCellVariable`, `harmonicMean`, `cellBoundary*` |
+| `discretization/Discretization.cpp` | All `*Term` operators and flux limiters |
+| `solvers/SolvePDE.cpp` | `solvePDE`, `solveExplicitPDE` |
+| `visualization/VtuWriter.cpp` | VTK XML streaming writer |
+
+## Data flow through `src/`
+
+```
+cfvtool.cpp          MeshStructure  (geometry, metrics)
+        |
+        +--> FieldVariables.cpp   CellVariable, FaceVariable
+        |
+        +--> BoundaryCondition.cpp  (M_bc, b_bc)
+        |
+        +--> Discretization.cpp     M_diff, M_conv, M_trans, …
+        |
+        +--> SolvePDE.cpp           phi = M \ b
+        |
+        +--> VtuWriter.cpp          ParaView output
+```
+
+## Key design choices
+
+1. **Ghost cells** — One layer around the domain; same size as interior stencil width.
+2. **Face staggering** — `FaceVariable` holds \(D_f\), \(u_f\); `CellVariable` holds \(\phi_P\).
+3. **Additive assembly** — Operators are sparse matrices summed with Eigen `operator+`.
+4. **Triplet build** — No per-coefficient `coeffRef` in loops (@ref sparse_assembly).
+5. **Geometry dispatch** — `Dimension` constant selects metric factors in diffusion/BC.
+
+## MATLAB correspondence
+
+| MATLAB folder | C++ location |
+|---------------|--------------|
+| `matlab/MeshGeneration/` | `cfvtool.cpp` |
+| `matlab/Boundary/` | `boundary/BoundaryCondition.cpp` |
+| `matlab/MeshGeneration/createCellVariable.m` | `fields/FieldVariables.cpp` |
+| `matlab/Utilities/harmonicMean.m` | `harmonicMean` in same file |
+| `matlab/Discretization/` | `discretization/Discretization.cpp` |
+| `matlab/Solvers/solvePDE.m` | `solvers/SolvePDE.cpp` |
+| `matlab/Visualization/` | `visualization/VtuWriter.cpp` |
+
+Gold matrices in `Tests/*.mtx` validate numerical agreement with MATLAB.

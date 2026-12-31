@@ -37,6 +37,7 @@ Thumbs.db
 
 # qtcreator generated files
 *.pro.user*
+*.user
 
 # xemacs temporary files
 *.flc
@@ -71,3 +72,17 @@ Thumbs.db
 *.dll
 *.exe
 
+# folders
+build/
+build-*/
+# CTest logs generated in the source tree
+Testing/
+# Example/test VTK output
+output/
+*.vtu
+matlab/
+3rdParty/
+
+# Shared VS Code tasks (keep tracked)
+!.vscode/
+!.vscode/tasks.json

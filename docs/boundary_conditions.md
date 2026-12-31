@@ -1,0 +1,73 @@
+# Boundary Conditions {#boundary_conditions}
+
+Boundary conditions close the stencil at domain edges. CFVTool uses a **unified Robin form** on every boundary face. Implementation: `boundary/BoundaryCondition.cpp`, API in `cfvtool.h` (@ref cfvtool_boundary).
+
+## Robin form
+
+On a boundary face the flux balance is written
+
+\f[
+A\,\frac{\partial\phi}{\partial n} + B\,\phi = C
+\f]
+
+| \(A\) | \(B\) | \(C\) | Type |
+|-------|-------|-------|------|
+| 0 | 1 | \(\phi_{\mathrm{wall}}\) | Dirichlet |
+| 1 | 0 | \(q_{\mathrm{wall}}\) | Neumann (flux) |
+| \(h\) | 1 | \(h\,T_\infty\) | Robin (convection BC) |
+
+Each boundary (`Left`, `Right`, `Top`, `Bottom`, `Back`, `Front`) holds matrices `A`, `B`, `C` with one row per tangential index (e.g. \(N_y\) rows on a 2D left edge). `Periodic` toggles periodic coupling.
+
+`createBC(mesh)` initializes \(A=B=C=0\). You set coefficients before calling `boundaryCondition`.
+
+## Dirichlet example (1D)
+
+```cpp
+BC.Left.A(0,0)  = 0;
+BC.Left.B(0,0)  = 1;
+BC.Left.C(0,0)  = 1.0;   // phi = 1 at left
+BC.Right.B(0,0) = 1;
+BC.Right.C(0,0) = 0.0;   // phi = 0 at right
+```
+
+## Matrix assembly
+
+`boundaryCondition(BC)` returns `(M_bc, b_bc)` such that the **ghost-cell equations** enforce the Robin relation. For interior cells the diffusion/convection operators already couple to ghosts; `M_bc` modifies rows associated with boundary ghost nodes and fills `b_bc` with \(C\) contributions.
+
+### 1D left ghost row
+
+For the left ghost (index 0) the discrete relation mirrors `cellBoundary1D`:
+
+\f[
+M_{0,0} = -\frac{B}{2}+\frac{A}{\Delta x_1},\quad
+M_{0,1} = -\frac{B}{2}-\frac{A}{\Delta x_1},\quad
+b_0 = -C
+\f]
+
+Right ghost uses the outward normal convention with corresponding sign flips.
+
+### 2D edges and corners
+
+`boundaryCondition2D` assembles top, bottom, left, right, then **corner cells** where two boundaries meet. Corner scaling uses the maximum of adjacent edge coefficients (`cornerScale2D`) so both constraints are satisfied consistently.
+
+### Radial and 3D variants
+
+- `boundaryConditionRadial2D` — polar metric in \(\theta\) derivatives
+- `boundaryCondition3D` — six faces
+- `boundaryConditionCylindrical3D` — cylindrical metric factors
+
+## Dispatch
+
+```cpp
+std::tuple<SpMat, VectorXd> boundaryCondition(const BoundaryCondition& BC);
+```
+
+Routes by `BC.Domain.Dimension` to the geometry-specific assembler.
+
+## Pure Neumann caveat
+
+Pure Neumann problems are singular (solution defined up to a constant). Add a Dirichlet point or fix a reference level for uniqueness.
+
+## Relation to gold-file tests
+
+`Tests/boundaryCondition*_BCMatrix.mtx` store MATLAB reference matrices. C++ assembly must match within tolerance \(10^{-12}\) for regression tests.

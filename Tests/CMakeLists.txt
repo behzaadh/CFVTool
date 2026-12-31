@@ -1,37 +1,53 @@
-### tests
-project(TestCFVTool CXX C)
-
-# source
-SET(TestCFVTool_SOURCES
-    main.cpp
+include(FetchContent)
+FetchContent_Declare(
+    googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
 )
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
 
-# test executable
-add_executable(TestCFVTool ${TestCFVTool_SOURCES})
+set(TEST_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
-# copy the original file to the executable path
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/boundaryCondition2D_BCMatrix.mtx"
-    "${CMAKE_CURRENT_BINARY_DIR}/boundaryCondition2D_BCMatrix.mtx" COPYONLY)
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/boundaryCondition2D_BCMatrix2.mtx"
-    "${CMAKE_CURRENT_BINARY_DIR}/boundaryCondition2D_BCMatrix2.mtx" COPYONLY)
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/boundaryCondition2D_BCMatrix3.mtx"
-    "${CMAKE_CURRENT_BINARY_DIR}/boundaryCondition2D_BCMatrix3.mtx" COPYONLY)
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/boundaryCondition2D_BCRHS.mtx"
-    "${CMAKE_CURRENT_BINARY_DIR}/boundaryCondition2D_BCRHS.mtx" COPYONLY)
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/boundaryConditionRadial2D_BCMatrix.mtx"
-    "${CMAKE_CURRENT_BINARY_DIR}/boundaryConditionRadial2D_BCMatrix.mtx" COPYONLY)
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/boundaryConditionRadial2D_BCMatrix2.mtx"
-    "${CMAKE_CURRENT_BINARY_DIR}/boundaryConditionRadial2D_BCMatrix2.mtx" COPYONLY)
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/boundaryConditionRadial2D_BCMatrix3.mtx"
-    "${CMAKE_CURRENT_BINARY_DIR}/boundaryConditionRadial2D_BCMatrix3.mtx" COPYONLY)
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/boundaryConditionRadial2D_BCRHS.mtx"
-    "${CMAKE_CURRENT_BINARY_DIR}/boundaryConditionRadial2D_BCRHS.mtx" COPYONLY)
+function(cfvtool_add_test name)
+    add_executable(${name} ${ARGN})
+    target_link_libraries(${name} PRIVATE CFVTool GTest::gtest_main Eigen3::Eigen)
+    target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_compile_definitions(${name} PRIVATE TEST_DATA_DIR="${TEST_DATA_DIR}")
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES LABELS "unit")
+    set_property(GLOBAL APPEND PROPERTY CFVTOOL_TEST_TARGETS ${name})
+endfunction()
 
-message("EEEEEEE:" ${CMAKE_CURRENT_BINARY_DIR})
+cfvtool_add_test(TestMesh test_mesh.cpp)
+cfvtool_add_test(TestBoundary1D test_boundary_1d.cpp)
+cfvtool_add_test(TestBoundary2D test_boundary_2d.cpp)
+cfvtool_add_test(TestDiffusion test_diffusion.cpp)
+cfvtool_add_test(TestSolver test_solver.cpp)
+cfvtool_add_test(TestOperators test_operators.cpp)
+cfvtool_add_test(TestVtuWriter test_vtu_writer.cpp)
+cfvtool_add_test(TestIntegration integration_uniform_test.cpp)
 
-# add created library
-target_link_libraries(TestCFVTool CFVTool Eigen3::Eigen)
+if(CFVTOOL_ENABLE_QT_GRAPHS)
+    add_executable(TestQtGraphs test_qt_graphs.cpp)
+    target_link_libraries(TestQtGraphs PRIVATE CFVTool CFVToolQtGraphs GTest::gtest_main)
+    target_include_directories(TestQtGraphs PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME TestQtGraphs
+        COMMAND ${CMAKE_COMMAND} -E env
+            "QT_QPA_PLATFORM=offscreen"
+            "PATH=${CFVTOOL_QT_BIN_DIR};$ENV{PATH}"
+            $<TARGET_FILE:TestQtGraphs>)
+    set_tests_properties(TestQtGraphs PROPERTIES LABELS "unit")
+    set_property(GLOBAL APPEND PROPERTY CFVTOOL_TEST_TARGETS TestQtGraphs)
+endif()
 
-# test compile and run
-add_test(TestCompileAndRun TestCFVTool)
-
+# Convenience target: build every Google Test executable and run the whole
+# unit-test suite in one step, e.g.  cmake --build <dir> --target run_tests
+get_property(_cfvtool_test_targets GLOBAL PROPERTY CFVTOOL_TEST_TARGETS)
+if(_cfvtool_test_targets AND NOT TARGET run_tests)
+    add_custom_target(run_tests
+        COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -L unit -C $<CONFIG>
+        DEPENDS ${_cfvtool_test_targets}
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+        COMMENT "Building and running all Google Test (unit) tests"
+        USES_TERMINAL)
+endif()

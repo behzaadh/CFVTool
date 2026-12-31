@@ -1,54 +1,64 @@
-cmake_minimum_required(VERSION 2.91.0)
+cmake_minimum_required(VERSION 3.14)
 
-project(CFVTool)
+project(CFVTool VERSION 1.0.0 LANGUAGES CXX)
 
-# You have to set these variables as Windows environment variables:
-# EIGEN3_INCLUDE_DIR <- %EIGEN3_ROOT%
-# EIGEN3_DIR <- %EIGEN3_ROOT%\cmake
-#
-# EIGEN3_INCLUDE_DIR: variable needed for file %EIGEN3_ROOT%/cmake/FindEigen3.cmake
-#
-# CMAKE_MODULE_PATH: Search path for the module Eigen3 to be loaded by find_package
-#
-SET(EIGEN3_INCLUDE_DIR "C:/Users/behzadh/Documents/DTU_Gitlab/CFVTool/3rdParty/eigen-3.4.0")
-SET(CMAKE_MODULE_PATH "${EIGEN3_INCLUDE_DIR}/cmake")
-SET(EIGEN3_DIR "${EIGEN3_INCLUDE_DIR}/cmake")
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/3rdParty/eigen-5.0.0/CMakeLists.txt")
+    message(FATAL_ERROR
+        "Eigen 5.0.0 not found. Extract 3rdParty/eigen-5.0.0.zip to 3rdParty/eigen-5.0.0/")
+endif()
 
-find_package(Eigen3 3.4 REQUIRED)
-# include_directories is needed for the compiler to know where looking for Eigen3 header files to be included
-include_directories( ${EIGEN3_INCLUDE_DIR} )
+add_subdirectory("${CMAKE_SOURCE_DIR}/3rdParty/eigen-5.0.0" EXCLUDE_FROM_ALL)
 
-set(CMAKE_INCLUDE_CURRENT_DIR ON)
-set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(CFVTool_SOURCES
-  src/cfvtool.cpp
-  src/cfvtool.h
+    src/cfvtool.cpp
+    src/boundary/BoundaryCondition.cpp
+    src/fields/FieldVariables.cpp
+    src/discretization/Discretization.cpp
+    src/solvers/SolvePDE.cpp
+    src/visualization/VtuWriter.cpp
 )
 
-# setup include directories
-include_directories("${PROJECT_SOURCE_DIR}/src")
+option(BUILD_SHARED_LIBS "Build Shared Libraries" OFF)
 
-# dll/shared objects
-OPTION(BUILD_SHARED_LIBS "Build Shared Libraries" OFF)
-SET(LIB_TYPE STATIC)
-if (BUILD_SHARED_LIBS)
-  SET(LIB_TYPE SHARED)
+option(CFVTOOL_ENABLE_QT_GRAPHS
+    "Build Qt Graphs interactive visualization (requires Qt 6.8+ with Graphs module)"
+    OFF)
+
+option(CFVTOOL_BUILD_TESTS "Build the Google Test suite" ON)
+
+set(LIB_TYPE STATIC)
+if(BUILD_SHARED_LIBS)
+    set(LIB_TYPE SHARED)
 endif()
+
 add_library(CFVTool ${LIB_TYPE} ${CFVTool_SOURCES})
+target_include_directories(CFVTool PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(CFVTool PUBLIC Eigen3::Eigen)
+target_compile_definitions(CFVTool PRIVATE CFVTOOL_LIBRARY)
 
-SET(CFVTool_Headers
-${PROJECT_SOURCE_DIR}/src/CFVTool_global.h
-${PROJECT_SOURCE_DIR}/src/cfvtool.h
-)
+install(TARGETS CFVTool
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION lib
+    RUNTIME DESTINATION bin)
+install(FILES src/cfvtool.h src/CFVTool_global.h DESTINATION include/CFVTool)
 
-# tests
 enable_testing()
 
-# subdirs
-add_subdirectory("${CMAKE_SOURCE_DIR}/doc")
-add_subdirectory("${CMAKE_SOURCE_DIR}/Doxygen")
-add_subdirectory("${CMAKE_SOURCE_DIR}/Tests")
+add_subdirectory(doc)
+add_subdirectory(Doxygen)
 
-target_compile_definitions(CFVTool PRIVATE CFVTOOL_LIBRARY)
+if(CFVTOOL_ENABLE_QT_GRAPHS)
+    add_subdirectory(src/visualization/qt)
+    message(STATUS "CFVTOOL_ENABLE_QT_GRAPHS=ON — building CFVToolQtGraphs")
+else()
+    message(STATUS "CFVTOOL_ENABLE_QT_GRAPHS=OFF — Qt Graphs visualization disabled")
+endif()
+
+if(CFVTOOL_BUILD_TESTS)
+    add_subdirectory(Tests)
+endif()
+add_subdirectory(Examples)

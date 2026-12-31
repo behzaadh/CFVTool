@@ -1,0 +1,69 @@
+{
+    "version": "2.0.0",
+    // On Windows, use the CMake, Ninja and MinGW that ship with Qt.
+    // Adjust these paths if Qt is installed elsewhere.
+    "windows": {
+        "options": {
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "PATH": "C:\\Qt\\Tools\\CMake_64\\bin;C:\\Qt\\Tools\\Ninja;C:\\Qt\\Tools\\mingw1310_64\\bin;${env:PATH}",
+                "CMAKE_GENERATOR": "Ninja"
+            }
+        }
+    },
+    "options": {
+        "cwd": "${workspaceFolder}"
+    },
+    "tasks": [
+        {
+            "label": "Configure (Release)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["-S", ".", "-B", "build-release", "-DCMAKE_BUILD_TYPE=Release"],
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "Configure (Debug)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["-S", ".", "-B", "build-debug", "-DCMAKE_BUILD_TYPE=Debug"],
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "Build project (Release)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["--build", "build-release", "--config", "Release", "--parallel", "4"],
+            "dependsOn": "Configure (Release)",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": ["$gcc", "$msCompile"]
+        },
+        {
+            "label": "Build project (Debug)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["--build", "build-debug", "--config", "Debug", "--parallel", "4"],
+            "dependsOn": "Configure (Debug)",
+            "group": "build",
+            "problemMatcher": ["$gcc", "$msCompile"]
+        },
+        {
+            "label": "Run tests",
+            "detail": "Build Release, then run the Google Test (unit) suite",
+            "type": "shell",
+            "command": "ctest",
+            "args": ["--test-dir", "build-release", "-C", "Release", "-L", "unit", "--output-on-failure"],
+            "dependsOn": "Build project (Release)",
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}
