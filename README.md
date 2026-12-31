@@ -1,6 +1,6 @@
 # CFVTool C++ Finite Volume Toolbox
 
-CFVTool is a C++ port of the MATLAB [FVTool](matlab/README.md) finite-volume toolbox for convection-diffusion PDEs.
+CFVTool is a C++ port of the MATLAB [FVTool](https://github.com/FiniteVolumeTransportPhenomena/FVTool) finite-volume toolbox for convection-diffusion PDEs.
 
 ## Build
 
