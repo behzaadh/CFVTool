@@ -11,13 +11,12 @@
 
 #include "solvers/SolvePDE.hpp"
 #include "fields/FieldVariables.hpp"
+#include "internal/GridGeometry.hpp"
 
 #include <Eigen/SparseLU>
 #include <iostream>
 
 namespace CFVTool {
-
-using Eigen::Index;
 
 CellVariable solvePDE(const MeshStructure& mesh, const SpMat& M, const VectorXd& RHS)
 {
@@ -37,33 +36,15 @@ CellVariable solvePDE(const MeshStructure& mesh, const SpMat& M, const VectorXd&
         }
     }
 
-    const auto Nx = mesh.Dims[0];
-    const auto Ny = mesh.Dims[1];
-    const auto Nz = mesh.Dims[2];
-
-    MatrixXd phival;
-    if (Nz > 1) {
-        const int n = static_cast<int>((Nx + 2) * (Ny + 2) * (Nz + 2));
-        phival      = MatrixXd::Map(x.data(), n, 1);
-    } else if (Ny > 1) {
-        phival = MatrixXd::Map(x.data(), Nx + 2, Ny + 2);
-    } else {
-        phival = MatrixXd::Map(x.data(), Nx + 2, 1);
-    }
-
-    return CellVariable(mesh, phival);
+    const internal::GridGeometry g(mesh);
+    return CellVariable(mesh, MatrixXd::Map(x.data(), g.paddedRows(), g.paddedCols()));
 }
 
 CellVariable solveExplicitPDE(const CellVariable& phi_old, double dt,
                               const VectorXd& RHS, const BoundaryCondition& BC)
 {
-    const auto Nx = phi_old.Domain.Dims[0];
-    VectorXd   x  = VectorXd::Map(const_cast<double*>(phi_old.Value.data()),
-                                 phi_old.Value.size(), 1);
-    x += dt * RHS;
-
-    MatrixXd phival = MatrixXd::Map(x.data(), Nx + 2, phi_old.Value.cols());
-    CellVariable result(phi_old.Domain, phival);
+    CellVariable result = phi_old;
+    result.Value.reshaped() += dt * RHS;
     return createCellVariable(phi_old.Domain, interiorValues(result), &BC);
 }
 

@@ -88,7 +88,7 @@ For variable diffusivity, cell values are harmonically averaged to faces (`harmo
 
 ## Curvilinear geometries
 
-The same integral balance holds in cylindrical, spherical, and polar coordinates; only face areas and volumes change. The `MeshStructure::Dimension` tag selects metric factors inside `diffusionTermCylindrical1D`, `diffusionTermSpherical1D`, etc. See @ref mesh_types.
+The same integral balance holds in cylindrical, spherical, and polar coordinates; only face areas and volumes change. The `MeshStructure::Dimension` tag selects the metric factors in `internal::GridGeometry`, which all operators share. See @ref mesh_types.
 
 ## Reading order
 

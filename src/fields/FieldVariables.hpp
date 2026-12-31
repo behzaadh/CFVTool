@@ -82,24 +82,29 @@ struct CellVector
 };
 
 /**
- * @brief Compute ghost layer for 1D from Robin BC.
+ * @brief Pad interior values with ghost cells that satisfy the boundary conditions.
  *
- * Solves \(A(\phi_1-\phi_0)/\Delta x + B(\phi_0+\phi_1)/2 = C\) for \(\phi_0\).
+ * Each ghost value solves the same relation that `boundaryCondition` assembles, e.g. at the
+ * left boundary \(A(\phi_1-\phi_0)/\Delta x + B(\phi_0+\phi_1)/2 = C\). For angular directions
+ * the cell width is an arc length. Periodic boundaries copy the opposite interior cell.
+ * Works for every geometry; corner and edge ghosts are zero because no operator reads them.
  */
-MatrixXd cellBoundary1D(const MatrixXd& phi, const BoundaryCondition& BC);
-/** @brief 2D ghost padding (interior copied; ghosts filled in solve pipeline). */
-MatrixXd cellBoundary2D(const MatrixXd& phi, const BoundaryCondition& BC);
-/** @brief 3D ghost padding with `lin3D` ordering. */
-MatrixXd cellBoundary3D(const MatrixXd& phi, const BoundaryCondition& BC);
-/** @brief Polar \((r,\theta)\) ghost layout. */
-MatrixXd cellBoundaryRadial2D(const MatrixXd& phi, const BoundaryCondition& BC);
-/** @brief Dispatch by `BC.Domain.Dimension`. */
 MatrixXd cellBoundary(const MatrixXd& phi, const BoundaryCondition& BC);
+
+/** @name Per-geometry names
+ * Kept for source compatibility. The geometry is always taken from the mesh.
+ * @{ */
+inline MatrixXd cellBoundary1D(const MatrixXd& phi, const BoundaryCondition& BC) { return cellBoundary(phi, BC); }
+inline MatrixXd cellBoundary2D(const MatrixXd& phi, const BoundaryCondition& BC) { return cellBoundary(phi, BC); }
+inline MatrixXd cellBoundary3D(const MatrixXd& phi, const BoundaryCondition& BC) { return cellBoundary(phi, BC); }
+inline MatrixXd cellBoundaryRadial2D(const MatrixXd& phi, const BoundaryCondition& BC) { return cellBoundary(phi, BC); }
+/** @} */
 
 /**
  * @brief Create a cell field with optional BC-based ghost fill.
  * @param mesh Target grid.
- * @param cellval Interior values (scalar, matrix, or full padded array).
+ * @param cellval Interior values (scalar, matrix, or full padded array). Throws
+ *                `std::invalid_argument` if the size does not match the mesh.
  * @param BC If non-null, used for `cellBoundary`; else `createBC(mesh)`.
  */
 CellVariable createCellVariable(const MeshStructure&          mesh,
@@ -152,7 +157,7 @@ FaceVariable linearMean(const CellVariable& phi);
 FaceVariable upwindMean(const CellVariable& phi, const FaceVariable& u);
 
 /**
- * @brief TVD-limited face reconstruction for `convectionTvdTerm`.
+ * @brief TVD-limited face reconstruction, consistent with `convectionTvdTerm`.
  * @param limiter `"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, …
  */
 FaceVariable tvdMean(const CellVariable& phi, const FaceVariable& u, const std::string& limiter = "SUPERBEE");

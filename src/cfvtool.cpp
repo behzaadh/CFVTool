@@ -413,32 +413,34 @@ createMeshCylindrical2D::createMeshCylindrical2D(VectorXd& rFacelocation, Vector
 }
 
 createMeshCylindrical3D::createMeshCylindrical3D(unsigned int Nr,
-                                                 unsigned int Ny,
+                                                 unsigned int Ntetta,
                                                  unsigned int Nz,
                                                  double       Lr,
-                                                 double       Ly,
+                                                 double       Ltetta,
                                                  double       Lz)
 {
-    if (Lz > 2 * M_PI) {
+    if (Ltetta > 2 * M_PI) {
         std::cout << "Tetta is higher than 2*pi. It is scaled to 2*pi" << std::endl;
-        Lz = 2 * M_PI;
+        Ltetta = 2 * M_PI;
     }
-    MS           = createMesh3D(Nr, Ny, Nz, Lr, Ly, Lz).MS;
+    MS           = createMesh3D(Nr, Ntetta, Nz, Lr, Ltetta, Lz).MS;
     MS.Dimension = 3.2;
 }
 
 createMeshCylindrical3D::createMeshCylindrical3D(VectorXd& rFacelocation,
-                                                 VectorXd& yFacelocation,
+                                                 VectorXd& tettaFacelocation,
                                                  VectorXd& zFacelocation)
 {
-    double endElement = zFacelocation[zFacelocation.size() - 1];
+    double endElement = tettaFacelocation[tettaFacelocation.size() - 1];
 
     if (endElement > 2 * M_PI) {
         std::cout << "Tetta is higher than 2*pi. It is scaled to 2*pi" << std::endl;
 
-        for (Index i = 0; i < zFacelocation.size(); ++i) zFacelocation[i] = zFacelocation[i] * 2 * M_PI / endElement;
+        for (Index i = 0; i < tettaFacelocation.size(); ++i) {
+            tettaFacelocation[i] = tettaFacelocation[i] * 2 * M_PI / endElement;
+        }
     }
-    MS           = createMesh3D(rFacelocation, yFacelocation, zFacelocation).MS;
+    MS           = createMesh3D(rFacelocation, tettaFacelocation, zFacelocation).MS;
     MS.Dimension = 3.2;
 }
 

@@ -42,7 +42,7 @@ Solving for \(\phi_0\):
 \phi_0 = \frac{C - \phi_1\,(A/\Delta x + B/2)}{-A/\Delta x + B/2}
 \f]
 
-(`cellBoundary1D` in `FieldVariables.cpp`).
+(`cellBoundary` in `FieldVariables.cpp`).
 
 Periodic boundaries copy the opposite interior value into the ghost.
 

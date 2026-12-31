@@ -54,7 +54,7 @@ exportVtu(m.MS, phi, "output/diffusion_tutorial_1d.vtu");
 
 Open in ParaView (@ref visualization).
 
-## What happens inside `diffusionTerm1D`
+## What happens inside `diffusionTerm` (1D)
 
 For each interior cell \(i=1\ldots N_x\), a tridiagonal row is added — see @ref discretization_operators. Ghost cells couple through the same stencil; `boundaryCondition1D` overwrites ghost rows to enforce Dirichlet data.
 
