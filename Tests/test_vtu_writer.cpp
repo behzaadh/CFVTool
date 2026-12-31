@@ -70,6 +70,14 @@ TEST(VtuWriter, CartesianWritesRectilinear)
     EXPECT_EQ(txt.find("StructuredGrid"), std::string::npos);
 }
 
+// Cylindrical 3D axes are (r, theta, z): the node at r=1, theta=0, z=5 is (1, 0, 5).
+TEST(VtuWriter, Cylindrical3DMapsSecondAxisToAngle)
+{
+    auto m = createMeshCylindrical3D(1, 2, 1, 1.0, 1.0, 5.0);
+    exportVtu(m.MS, createCellVariable(m.MS, 1.0), "vtu_cylindrical3d.vtu");
+    EXPECT_NE(readFile("vtu_cylindrical3d.vtu").find(" 1 0 5 "), std::string::npos);
+}
+
 TEST(VtuWriter, RadialWritesStructuredPoints)
 {
     auto m = createMeshRadial2D(6, 12, 1.0, 6.283185307179586);

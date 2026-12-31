@@ -24,6 +24,7 @@ cfvtool_add_test(TestBoundary2D test_boundary_2d.cpp)
 cfvtool_add_test(TestDiffusion test_diffusion.cpp)
 cfvtool_add_test(TestSolver test_solver.cpp)
 cfvtool_add_test(TestOperators test_operators.cpp)
+cfvtool_add_test(TestGeometry test_geometry.cpp)
 cfvtool_add_test(TestVtuWriter test_vtu_writer.cpp)
 cfvtool_add_test(TestIntegration integration_uniform_test.cpp)
 

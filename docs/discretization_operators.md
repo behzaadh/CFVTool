@@ -4,7 +4,7 @@ Each function in `discretization/Discretization.cpp` builds a sparse matrix from
 
 ## Diffusion \(\nabla\cdot(D\nabla\phi)\)
 
-### 1D Cartesian (`diffusionTerm1D`)
+### 1D Cartesian
 
 For interior cell \(P\) with east face \(E\) and west face \(W\):
 
@@ -25,7 +25,7 @@ a_P = -(a_W+a_E)
 
 Face distances \(\Delta x_e,\Delta x_w\) are half-sum averages from `Cellsize`.
 
-### 2D (`diffusionTerm2D`)
+### 2D
 
 Adds \(y\)-fluxes with `Yvalue` on north/south faces. Five-point stencil:
 
@@ -33,7 +33,7 @@ Adds \(y\)-fluxes with `Yvalue` on north/south faces. Five-point stencil:
 a_P\phi_P + a_W\phi_W + a_E\phi_E + a_S\phi_S + a_N\phi_N = 0
 \f]
 
-### Cylindrical 1D (`diffusionTermCylindrical1D`)
+### Cylindrical and radial
 
 Volume factor \(r_P\) and face radius \(r_f\):
 
@@ -42,13 +42,13 @@ a_E = \frac{r_{f,e}\,D_e}{r_P\,\Delta x_e\,\Delta x_P},\quad
 a_W = \frac{r_{f,w}\,D_w}{r_P\,\Delta x_w\,\Delta x_P}
 \f]
 
-### Spherical 1D (`diffusionTermSpherical1D`)
+### Spherical 1D
 
 Cell volume \(V_P=\frac13(r_{e}^3-r_w^3)\), face area \(\propto r_f^2\).
 
 ## Convection \(\nabla\cdot(\mathbf{u}\phi)\)
 
-### Central difference (`convectionTerm1D`)
+### Central difference
 
 Face flux \(u_f\phi_f\) with \(\phi_f\approx(\phi_P+\phi_E)/2\):
 
@@ -64,13 +64,13 @@ a_E = \frac{u_e}{\Delta x_P+\Delta x_E},\quad
 a_P = \frac{u_e\Delta x_E - u_w\Delta x_W}{\Delta x_P(\Delta x_P+\Delta x_E)}
 \f]
 
-`convectionTerm2D` sums \(x\) and \(y\) contributions (`Mx + My` in MATLAB).
+In 2D and 3D, `convectionTerm` sums \(x\) and \(y\) contributions (`Mx + My` in MATLAB).
 
-### Upwind (`convectionUpwindTerm1D`)
+### Upwind
 
 Uses one-sided face values: for \(u_e>0\), \(\phi_f=\phi_P\). Produces non-symmetric matrices; more stable for advection-dominated flows.
 
-### TVD (`convectionTvdTerm1D`)
+### TVD
 
 Adds flux limiter \(\psi(r)\) (MinMod, Van Leer, SUPERBEE in `fluxLimiterValue`) for monotonicity-preserving higher-resolution schemes.
 
@@ -90,9 +90,9 @@ Returns `(SpMat, VectorXd)` like boundary conditions.
 
 | Function | Scheme | Returns |
 |----------|--------|---------|
-| `convectionTerm` | central difference (1D/2D/3D + curvilinear dispatch) | `SpMat` |
-| `convectionUpwindTerm` | first-order upwind (1D/2D/3D) | `SpMat` |
-| `convectionTvdTerm` | TVD deferred correction (1D/2D) | `(SpMat, VectorXd)` |
+| `convectionTerm` | central difference (all geometries) | `SpMat` |
+| `convectionUpwindTerm` | first-order upwind (all geometries) | `SpMat` |
+| `convectionTvdTerm` | TVD deferred correction (all geometries) | `(SpMat, VectorXd)` |
 | `convectionTvdRHS` | TVD higher-order RHS only | `VectorXd` |
 
 TVD reconstruction relies on a flux limiter \(\psi(r)\) chosen via `fluxLimiter("SUPERBEE" | "VanLeer" | "MinMod" | "MUSCL" | …)`. Because the limited correction depends on \(\phi\), TVD solves are iterated (deferred correction): the limiter term is evaluated from the previous iterate and moved to the RHS.
@@ -122,9 +122,19 @@ TVD reconstruction relies on a flux limiter \(\psi(r)\) chosen via `fluxLimiter(
 
 All operators use `internal::addTriplet` + `fromTriplets` (see @ref sparse_assembly). **Never** use `coeffRef` in loops over large grids.
 
-## Dispatch table
+## Geometry factors
 
-`diffusionTerm(D)` and `convectionTerm(u)` select 1D/2D/3D/cylindrical/spherical based on `D.Domain.Dimension`.
+Every operator is written once, as a sum over the mesh axes. The geometry enters only through the factors from `internal::GridGeometry`, selected by `Domain.Dimension`:
+
+| Axis | Face area / cell volume | Length per coordinate unit |
+|------|-------------------------|----------------------------|
+| \(x,y,z\), or \(z\) in cylindrical meshes | \(1/\Delta\) | 1 |
+| \(r\), cylindrical and radial | \(r_f/(r_P\Delta r)\) | 1 |
+| \(r\), spherical 1D | \(r_f^2/\frac13(r_e^3-r_w^3)\) | 1 |
+| \(r\), spherical 3D | \(r_f^2/(r_P^2\Delta r)\) | 1 |
+| \(\theta\), radial 2D and cylindrical 3D | \(1/(r_P\Delta\theta)\) | \(r_P\) |
+| \(\theta\), spherical 3D | \(\sin\theta_f/(r_P\sin\theta_P\Delta\theta)\) | \(r_P\) |
+| \(\phi\), spherical 3D | \(1/(r_P\sin\theta_P\Delta\phi)\) | \(r_P\sin\theta_P\) |
 
 ## Combining operators
 

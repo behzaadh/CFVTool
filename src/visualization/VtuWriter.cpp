@@ -178,8 +178,8 @@ void VtuWriter::writeStructuredGrid(const MeshStructure& mesh)
     const int Nz = mesh.Dims[2];
 
     const VectorXd rc = axisNodes(mesh.Facecenters.X, Nx);
-    const VectorXd ac = axisNodes(mesh.Facecenters.Y, Ny); // angle (theta) or axial
-    const VectorXd bc = axisNodes(mesh.Facecenters.Z, Nz); // theta (cyl) or phi (sph)
+    const VectorXd ac = axisNodes(mesh.Facecenters.Y, Ny); // angle theta
+    const VectorXd bc = axisNodes(mesh.Facecenters.Z, Nz); // axial z (cyl) or phi (sph)
 
     const int ni = static_cast<int>(rc.size());
     const int nj = static_cast<int>(ac.size());
@@ -195,9 +195,8 @@ void VtuWriter::writeStructuredGrid(const MeshStructure& mesh)
             return {r * std::cos(theta), r * std::sin(theta), 0.0};
         }
         if (dim == eCylindrical_3D) {
-            const double axial = ac(j);
-            const double theta = bc(k);
-            return {r * std::cos(theta), r * std::sin(theta), axial};
+            const double theta = ac(j);
+            return {r * std::cos(theta), r * std::sin(theta), bc(k)};
         }
         // eSpherical_3D: r, theta (polar), phi (azimuth)
         const double theta = ac(j);

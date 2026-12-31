@@ -174,12 +174,12 @@ struct createMeshCylindrical2D : createMesh
     createMeshCylindrical2D(VectorXd& rFacelocation, VectorXd& yFacelocation);
 };
 
-/** @brief 3D cylindrical mesh (`eCylindrical_3D`). */
+/** @brief 3D cylindrical \((r,\theta,z)\) mesh (`eCylindrical_3D`). */
 struct createMeshCylindrical3D : createMesh
 {
-    createMeshCylindrical3D(unsigned int Nr, unsigned int Ny, unsigned int Nz,
-                            double Lr, double Ly, double Lz);
-    createMeshCylindrical3D(VectorXd& rFacelocation, VectorXd& yFacelocation,
+    createMeshCylindrical3D(unsigned int Nr, unsigned int Ntetta, unsigned int Nz,
+                            double Lr, double Ltetta, double Lz);
+    createMeshCylindrical3D(VectorXd& rFacelocation, VectorXd& tettaFacelocation,
                             VectorXd& zFacelocation);
 };
 

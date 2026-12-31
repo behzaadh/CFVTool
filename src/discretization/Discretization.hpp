@@ -31,59 +31,55 @@ struct CellVector;
  */
 
 /**
- * @brief Dispatch diffusion \(\nabla\cdot(D\nabla\phi)\) by mesh geometry.
- * @param D Face diffusivity from `harmonicMean`.
+ * @brief Diffusion \(\nabla\cdot(D\nabla\phi)\) on any mesh geometry.
+ * @param D Face diffusivity, e.g. from `harmonicMean`.
  */
 SpMat diffusionTerm(const FaceVariable& D);
 
-/** @brief 1D Cartesian diffusion stencil (tridiagonal). */
-SpMat diffusionTerm1D(const FaceVariable& D);
-/** @brief 2D five-point diffusion stencil. */
-SpMat diffusionTerm2D(const FaceVariable& D);
-/** @brief 3D seven-point diffusion stencil. */
-SpMat diffusionTerm3D(const FaceVariable& D);
-/** @brief 1D diffusion with cylindrical metric \(r_f/r_P\). */
-SpMat diffusionTermCylindrical1D(const FaceVariable& D);
-/** @brief 1D diffusion with spherical volume \( \frac{4}{3}\pi(r_e^3-r_w^3)\). */
-SpMat diffusionTermSpherical1D(const FaceVariable& D);
-
 /**
- * @brief Dispatch central-difference convection \(\nabla\cdot(\mathbf{u}\phi)\).
+ * @brief Central-difference convection \(\nabla\cdot(\mathbf{u}\phi)\) on any mesh geometry.
  * @param u Face velocity components (`Xvalue`, `Yvalue`, `Zvalue`).
  */
 SpMat convectionTerm(const FaceVariable& u);
-/** @brief 1D central convection. */
-SpMat convectionTerm1D(const FaceVariable& u);
-/** @brief 2D: sum of \(x\) and \(y\) central convection matrices. */
-SpMat convectionTerm2D(const FaceVariable& u);
-/** @brief 3D convection (Cartesian). */
-SpMat convectionTerm3D(const FaceVariable& u);
 
-/** @brief Dispatch upwind convection (monotone, advection-dominated). */
+/** @brief First-order upwind convection (monotone, for advection-dominated flow). */
 SpMat convectionUpwindTerm(const FaceVariable& u);
-/** @brief 1D upwind convection matrix. */
-SpMat convectionUpwindTerm1D(const FaceVariable& u);
-/** @brief 2D upwind convection matrix. */
-SpMat convectionUpwindTerm2D(const FaceVariable& u);
-/** @brief 3D upwind convection matrix. */
-SpMat convectionUpwindTerm3D(const FaceVariable& u);
 
 /**
- * @brief TVD limited convection: deferred-correction matrix \(M\) plus explicit RHS.
+ * @brief TVD limited convection: upwind matrix \(M\) plus explicit correction RHS.
  * @param u Face velocity.
  * @param phi Current field (for limiter ratios).
- * @param limiter Limiter name (`"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, â€¦).
- * @return `(M, RHS)` where the higher-order correction lives in `RHS`.
+ * @param limiter Limiter name (`"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, …).
+ * @return `(M, RHS)` where the higher-order correction lives in `RHS`. When \p phi has
+ *         converged, `M*phi - RHS` equals the divergence of `u * tvdMean(phi, u, limiter)`.
  */
 std::tuple<SpMat, VectorXd>
 convectionTvdTerm(const FaceVariable& u, const CellVariable& phi, const std::string& limiter = "SUPERBEE");
-std::tuple<SpMat, VectorXd>
-convectionTvdTerm1D(const FaceVariable& u, const CellVariable& phi, const std::string& limiter);
-std::tuple<SpMat, VectorXd>
-convectionTvdTerm2D(const FaceVariable& u, const CellVariable& phi, const std::string& limiter);
 
 /** @brief Explicit TVD higher-order correction RHS only (for IMEX iterations). */
 VectorXd convectionTvdRHS(const FaceVariable& u, const CellVariable& phi, const std::string& limiter = "SUPERBEE");
+
+/** @name Per-geometry names
+ * Kept for source compatibility. The geometry is always taken from the mesh.
+ * @{ */
+inline SpMat diffusionTerm1D(const FaceVariable& D) { return diffusionTerm(D); }
+inline SpMat diffusionTerm2D(const FaceVariable& D) { return diffusionTerm(D); }
+inline SpMat diffusionTerm3D(const FaceVariable& D) { return diffusionTerm(D); }
+inline SpMat diffusionTermCylindrical1D(const FaceVariable& D) { return diffusionTerm(D); }
+inline SpMat diffusionTermSpherical1D(const FaceVariable& D) { return diffusionTerm(D); }
+inline SpMat convectionTerm1D(const FaceVariable& u) { return convectionTerm(u); }
+inline SpMat convectionTerm2D(const FaceVariable& u) { return convectionTerm(u); }
+inline SpMat convectionTerm3D(const FaceVariable& u) { return convectionTerm(u); }
+inline SpMat convectionUpwindTerm1D(const FaceVariable& u) { return convectionUpwindTerm(u); }
+inline SpMat convectionUpwindTerm2D(const FaceVariable& u) { return convectionUpwindTerm(u); }
+inline SpMat convectionUpwindTerm3D(const FaceVariable& u) { return convectionUpwindTerm(u); }
+inline std::tuple<SpMat, VectorXd>
+convectionTvdTerm1D(const FaceVariable& u, const CellVariable& phi, const std::string& limiter)
+{ return convectionTvdTerm(u, phi, limiter); }
+inline std::tuple<SpMat, VectorXd>
+convectionTvdTerm2D(const FaceVariable& u, const CellVariable& phi, const std::string& limiter)
+{ return convectionTvdTerm(u, phi, limiter); }
+/** @} */
 
 /**
  * @brief Implicit Euler transient term \(\alpha(\phi^{n+1}-\phi^n)/\Delta t\).

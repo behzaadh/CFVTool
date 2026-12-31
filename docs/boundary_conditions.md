@@ -36,7 +36,7 @@ BC.Right.C(0,0) = 0.0;   // phi = 0 at right
 
 ### 1D left ghost row
 
-For the left ghost (index 0) the discrete relation mirrors `cellBoundary1D`:
+For the left ghost (index 0) the discrete relation mirrors `cellBoundary`:
 
 \f[
 M_{0,0} = -\frac{B}{2}+\frac{A}{\Delta x_1},\quad
