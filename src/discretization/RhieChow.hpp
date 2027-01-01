@@ -27,9 +27,11 @@ namespace CFVTool {
  * @param dPdx,dPdy Cell-centred pressure gradient, with ghost values.
  * @return Normal velocity on every face.
  *
- * As in MATLAB `RhieChow.m`, the velocity through the domain boundary is zero (closed
- * cavity), and the correction is left out in the cells along the walls parallel to the
- * velocity component. Cartesian 2D only; throws `std::invalid_argument` for other meshes.
+ * The velocity through the domain boundary is zero (closed cavity), as in MATLAB
+ * `RhieChow.m`. MATLAB also leaves out the correction in the cells next to the walls that
+ * are parallel to the velocity component. Here it applies to every interior face, because
+ * the pressure iteration then converges to a much smaller mass imbalance.
+ * Cartesian 2D only; throws `std::invalid_argument` for other meshes.
  */
 FaceVariable RhieChow(const CellVariable& U, const CellVariable& V,
                       const CellVariable& U_aP, const CellVariable& V_aP,

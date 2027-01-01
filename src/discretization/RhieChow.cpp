@@ -23,19 +23,8 @@ FaceVariable RhieChow(const CellVariable& U, const CellVariable& V,
     const FaceVariable volume = arithmeticMean(cellVolume(P.Domain));
     const FaceVariable gradP  = gradientTerm(P);
 
-    MatrixXd correctionX = (arithmeticMean(dPdx) - gradP).Xvalue;
-    MatrixXd correctionY = (arithmeticMean(dPdy) - gradP).Yvalue;
-    correctionX.col(0).setZero();
-    correctionX.col(correctionX.cols() - 1).setZero();
-    correctionY.row(0).setZero();
-    correctionY.row(correctionY.rows() - 1).setZero();
-
-    FaceVariable velocity = arithmeticMean(U);
-    velocity.Yvalue       = arithmeticMean(V).Yvalue;
-    velocity.Xvalue.array() +=
-        volume.Xvalue.array() / arithmeticMean(U_aP).Xvalue.array() * correctionX.array();
-    velocity.Yvalue.array() +=
-        volume.Yvalue.array() / arithmeticMean(V_aP).Yvalue.array() * correctionY.array();
+    FaceVariable velocity = arithmeticMean(U) + volume / arithmeticMean(U_aP) * (arithmeticMean(dPdx) - gradP);
+    velocity.Yvalue = (arithmeticMean(V) + volume / arithmeticMean(V_aP) * (arithmeticMean(dPdy) - gradP)).Yvalue;
 
     velocity.Xvalue.row(0).setZero();
     velocity.Xvalue.row(velocity.Xvalue.rows() - 1).setZero();

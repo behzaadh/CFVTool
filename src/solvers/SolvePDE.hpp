@@ -30,7 +30,8 @@ namespace CFVTool {
  * Throws `std::runtime_error` if the matrix has NaN entries or an empty row, if the sparse
  * factorization finds it singular, or if the solution is not finite.
  *
- * **Algorithm:** `M.rows() < 500` → dense QR; else `Eigen::SparseLU`.
+ * **Algorithm:** `Eigen::SparseLU`. A singular system with fewer than 500 rows is solved with
+ * dense orthogonal decomposition instead, which gives a least-squares solution.
  */
 VectorXd solveLinearSystem(const SpMat& M, const VectorXd& RHS);
 

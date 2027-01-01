@@ -36,7 +36,7 @@ TEST(BlockSystem, BlocksLandInTheRightPlace)
 TEST(BlockSystem, CoupledReactionDiffusionMatchesTheExactSolution)
 {
     const double D = 0.3, k = 2.0, s = std::sqrt(2.0 * k / D);
-    for (int N : {100, 400}) { // below and above the switch to the sparse solver
+    for (int N : {100, 400}) { // below and above the size limit of the dense fallback
         const auto m   = createMesh1D(N, 1.0).MS;
         auto       BCa = createBC(m), BCb = createBC(m);
         setDirichlet(BCa.Left, 1.0);
@@ -79,6 +79,22 @@ TEST(Solver, TinyCoefficientsDoNotChangeTheSolution)
             const MatrixXd T = interiorValues(solvePDE(m, M, std::get<1>(bc)));
             for (int i = 0; i < N; ++i) ASSERT_NEAR(T(i, 0), 1.0 - (i + 0.5) / N, 1e-10);
         }
+    }
+}
+
+// A closed domain without a time term fixes the solution only up to a constant.
+TEST(Solver, SmallSingularSystemsGiveALeastSquaresSolution)
+{
+    for (int nx : {5, 20, 40}) {
+        SCOPED_TRACE(nx);
+        const auto  m = createMesh2D(nx, 5, 1.0, 1.0).MS;
+        const SpMat M = std::get<0>(boundaryCondition(createBC(m))) - diffusionTerm(createFaceVariable(m, 1.0));
+
+        const VectorXd reachable = M * flat(scrambledCells(m, 0.0, 1.0));
+        EXPECT_LT(maxError(M * solveLinearSystem(M, reachable), reachable), 1e-8);
+
+        // A net source has nowhere to go: no exact solution exists, but the result stays bounded.
+        EXPECT_LT(solveLinearSystem(M, constantSourceTerm(m, 1.0)).cwiseAbs().maxCoeff(), 1e3);
     }
 }
 
@@ -143,7 +159,7 @@ TEST(RhieChow, CheckerboardPressureIsDetected)
     const auto face = RhieChow(zero, zero, a, a, P, grad.first, grad.second);
     // Face (i, j) lies between padded cells i and i + 1 of row j + 1.
     for (int i = 1; i < 6; ++i)
-        for (int j = 1; j < 5; ++j) {
+        for (int j = 0; j < 6; ++j) { // next to the walls as well
             const double jump = P.Value(i + 1, j + 1) - P.Value(i, j + 1);
             EXPECT_NEAR(face.Xvalue(i, j), -dx * dy / aP * jump / dx, 1e-12);
             const double jumpY = P.Value(j + 1, i + 1) - P.Value(j + 1, i);

@@ -1,17 +1,17 @@
 /**
  * @file VtuWriter.hpp
- * @brief VTK XML structured export (no VTK library dependency).
+ * @brief VTK XML export to `.vtu` files (no VTK library dependency).
  *
  * @details
  * Writes ParaView-readable VTK XML for every geometry defined in
- * @ref CFVTool_global.h. Cartesian and axisymmetric \((r,z)\) grids are written
- * as a `RectilinearGrid` (`.vtr`); the genuinely curved coordinate systems
- * (`eRadial_2D`, `eCylindrical_3D`, `eSpherical_3D`) are mapped to physical
- * \((x,y,z)\) node coordinates and written as a `StructuredGrid` (`.vts`) so the
- * annulus / cylinder / sphere is rendered with its true shape.
+ * @ref CFVTool_global.h. Each cell becomes a hexahedron of an
+ * `UnstructuredGrid`, the grid type that the `.vtu` extension stands for. The
+ * curved coordinate systems (`eRadial_2D`, `eCylindrical_3D`, `eSpherical_3D`)
+ * are mapped to physical \((x,y,z)\) node coordinates so the annulus / cylinder /
+ * sphere is rendered with its true shape.
  *
- * Both ASCII and raw binary (base64, `header_type="UInt64"`) encodings are
- * supported via @ref VtuFormat. Only interior cells are exported (ghost cells
+ * ASCII (the default) and binary (base64, `header_type="UInt64"`) encodings are
+ * selected with @ref VtuFormat. Only interior cells are exported (ghost cells
  * are dropped) so the cell/point counts are VTK-correct.
  *
  * User guide: @ref visualization.
@@ -25,7 +25,6 @@
 #include "fields/FieldVariables.hpp"
 #include <fstream>
 #include <string>
-#include <vector>
 
 namespace CFVTool {
 
@@ -38,8 +37,8 @@ namespace CFVTool {
 /** @brief Data encoding used inside `DataArray` elements. */
 enum class VtuFormat
 {
-    Ascii, /**< Human-readable space-separated numbers. */
-    Binary /**< Base64-encoded little-endian doubles (`header_type="UInt64"`). */
+    Ascii, /**< Human-readable numbers with 10 significant digits (default). */
+    Binary /**< Base64-encoded values in full double precision. */
 };
 
 /**
@@ -51,11 +50,10 @@ enum class VtuFormat
 bool isCurvilinear(const MeshStructure& mesh);
 
 /**
- * @brief Streaming writer for VTK XML structured grids.
+ * @brief Streaming writer for VTK XML unstructured grids.
  *
  * Typical sequence: construct → `writeGrid` → `writeCellScalar` → `close`.
- * `writeGrid` automatically selects a rectilinear or structured grid from the
- * mesh @ref MeshStructure::Dimension tag.
+ * Call `writeCellScalar` once for each field.
  */
 class VtuWriter
 {
@@ -69,24 +67,11 @@ public:
     ~VtuWriter();
 
     /**
-     * @brief Write the grid geometry, auto-selecting the VTK grid type.
+     * @brief Write the nodes and the hexahedral cells of any mesh geometry.
      *
-     * Dispatches to @ref writeStructuredGrid for curvilinear geometries and to
-     * @ref writeRectilinearGrid otherwise.
+     * Directions that the mesh does not have get unit thickness.
      */
     void writeGrid(const MeshStructure& mesh);
-
-    /**
-     * @brief Write an axis-aligned `RectilinearGrid` from cell boundaries.
-     * @param mesh Cartesian / axisymmetric structured grid.
-     */
-    void writeRectilinearGrid(const MeshStructure& mesh);
-
-    /**
-     * @brief Write a `StructuredGrid` with physical \((x,y,z)\) node points.
-     * @param mesh Curvilinear grid (radial, cylindrical-3D or spherical-3D).
-     */
-    void writeStructuredGrid(const MeshStructure& mesh);
 
     /** @brief Append scalar cell data array from a `CellVariable` (interior cells). */
     void writeCellScalar(const std::string& name, const CellVariable& field);
@@ -102,20 +87,10 @@ public:
     void close();
 
 private:
-    void writeHeader(const char* gridType);
     void openCellData();
-    void writeDataArray(const char* type, const std::string& name,
-                        const std::vector<double>& values, int components);
 
     std::ofstream out_;
     VtuFormat     format_;
-
-    enum class Kind
-    {
-        None,
-        Rectilinear,
-        Structured
-    } kind_ = Kind::None;
 
     bool gridWritten_  = false;
     bool cellDataOpen_ = false;

@@ -72,4 +72,4 @@ Each constructor fills `MS` (`MeshStructure`) inside a `createMesh*` wrapper str
 
 ## Visualization grid
 
-`VtuWriter::writeGrid` exports `Facecenters` as VTK node coordinates: Cartesian and axisymmetric \((r,z)\) meshes become a `RectilinearGrid`, while radial, cylindrical-3D and spherical-3D meshes are mapped to physical points and written as a `StructuredGrid`. ASCII and binary encodings are both supported. See @ref visualization.
+`VtuWriter::writeGrid` exports `Facecenters` as VTK node coordinates: every mesh becomes an `UnstructuredGrid` with one hexahedron per cell, and radial, cylindrical-3D and spherical-3D meshes are mapped to physical points. ASCII and binary encodings are both supported. See @ref visualization.

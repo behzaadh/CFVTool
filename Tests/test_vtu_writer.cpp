@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include "cfvtool.h"
+#include "test_helpers.hpp"
 #include "visualization/VtuWriter.hpp"
 
 #include <cstdint>
@@ -46,6 +46,46 @@ std::vector<unsigned char> base64Decode(const std::string& s)
     return out;
 }
 
+/** The values of a named `DataArray`, for either encoding. */
+template <typename T>
+std::vector<double> readArray(const std::string& txt, const std::string& name)
+{
+    const auto at = txt.find("Name=\"" + name + "\"");
+    if (at == std::string::npos) {
+        ADD_FAILURE() << "no array " << name;
+        return {};
+    }
+    const auto        open    = txt.find('>', at);
+    const std::string tag     = txt.substr(at, open - at);
+    const std::string payload = txt.substr(open + 1, txt.find("</DataArray>", open) - open - 1);
+
+    std::vector<double> values;
+    if (tag.find("format=\"ascii\"") != std::string::npos) {
+        std::istringstream in(payload);
+        for (double v; in >> v;) {
+            values.push_back(v);
+        }
+        return values;
+    }
+
+    const std::vector<unsigned char> bytes  = base64Decode(payload);
+    std::uint64_t                    nBytes = 0;
+    if (bytes.size() < sizeof(nBytes)) {
+        ADD_FAILURE() << "no header in " << name;
+        return {};
+    }
+    std::memcpy(&nBytes, bytes.data(), sizeof(nBytes));
+    EXPECT_EQ(bytes.size(), sizeof(nBytes) + nBytes);
+    for (std::size_t i = sizeof(nBytes); i + sizeof(T) <= bytes.size(); i += sizeof(T)) {
+        T v;
+        std::memcpy(&v, bytes.data() + i, sizeof(T));
+        values.push_back(static_cast<double>(v));
+    }
+    return values;
+}
+
+using Vec3 = Eigen::Vector3d;
+
 } // namespace
 
 TEST(VtuWriter, GeometryClassification)
@@ -58,16 +98,115 @@ TEST(VtuWriter, GeometryClassification)
     EXPECT_TRUE(isCurvilinear(createMeshSpherical3D(4, 8, 8, 1.0, 3.14, 6.28).MS));
 }
 
-TEST(VtuWriter, CartesianWritesRectilinear)
+TEST(VtuWriter, AsciiIsTheDefaultAndBinaryIsOptional)
 {
-    auto m = createMesh2D(5, 4, 1.0, 1.0);
-    auto c = createCellVariable(m.MS, 1.0);
-    exportVtu(m.MS, c, "vtu_cartesian.vtu");
+    const auto m = createMesh2D(5, 4, 1.0, 1.0);
+    const auto c = createCellVariable(m.MS, 1.0);
+    exportVtu(m.MS, c, "vtu_default.vtu");
+    exportVtu(m.MS, c, "vtu_ascii.vtu", VtuFormat::Ascii);
+    exportVtu(m.MS, c, "vtu_binary.vtu", VtuFormat::Binary);
 
-    const std::string txt = readFile("vtu_cartesian.vtu");
-    EXPECT_NE(txt.find("RectilinearGrid"), std::string::npos);
-    EXPECT_NE(txt.find("format=\"ascii\""), std::string::npos);
-    EXPECT_EQ(txt.find("StructuredGrid"), std::string::npos);
+    const std::string ascii = readFile("vtu_default.vtu");
+    EXPECT_NE(ascii.find("format=\"ascii\""), std::string::npos);
+    EXPECT_EQ(ascii.find("format=\"binary\""), std::string::npos);
+    EXPECT_EQ(ascii, readFile("vtu_ascii.vtu"));
+
+    const std::string binary = readFile("vtu_binary.vtu");
+    EXPECT_NE(binary.find("format=\"binary\""), std::string::npos);
+    EXPECT_EQ(binary.find("format=\"ascii\""), std::string::npos);
+}
+
+// ParaView picks the reader from the extension: a .vtu file must hold an UnstructuredGrid.
+// Every cell must be a right-handed hexahedron around its own cell centre, in both encodings.
+TEST(VtuWriter, EveryGeometryIsAnUnstructuredGridOfValidCells)
+{
+    for (const auto& [name, mesh] : allMeshes()) {
+        for (const VtuFormat format : {VtuFormat::Ascii, VtuFormat::Binary}) {
+            SCOPED_TRACE(name);
+            const int nx = mesh.Dims[0], ny = mesh.Dims[1], nz = mesh.Dims[2];
+            const std::size_t nCells = static_cast<std::size_t>(nx) * ny * nz;
+
+            VectorXd index(nCells);
+            for (std::size_t n = 0; n < nCells; ++n) {
+                index(n) = static_cast<double>(n) + 0.25;
+            }
+            {
+                VtuWriter writer("vtu_geometry.vtu", format);
+                writer.writeGrid(mesh);
+                writer.writeCellScalarRaw("index", index);
+                writer.writeCellScalar("phi", createCellVariable(mesh, 0.0));
+            }
+
+            const std::string txt = readFile("vtu_geometry.vtu");
+            EXPECT_NE(txt.find("<VTKFile type=\"UnstructuredGrid\""), std::string::npos);
+            EXPECT_NE(txt.find("NumberOfCells=\"" + std::to_string(nCells) + "\""),
+                      std::string::npos);
+
+            const auto points  = readArray<double>(txt, "Points");
+            const auto nodes   = readArray<std::int64_t>(txt, "connectivity");
+            const auto offsets = readArray<std::int64_t>(txt, "offsets");
+            const auto types   = readArray<std::uint8_t>(txt, "types");
+            const auto values  = readArray<double>(txt, "index");
+            ASSERT_EQ(nodes.size(), 8 * nCells);
+            ASSERT_EQ(offsets.size(), nCells);
+            ASSERT_EQ(types.size(), nCells);
+            ASSERT_EQ(values.size(), nCells);
+            EXPECT_EQ(readArray<double>(txt, "phi").size(), nCells);
+
+            for (std::size_t n = 0; n < nCells; ++n) {
+                EXPECT_EQ(offsets[n], 8.0 * (n + 1));
+                EXPECT_EQ(types[n], 12.0);
+                EXPECT_EQ(values[n], n + 0.25);
+
+                std::vector<Vec3> p;
+                for (int v = 0; v < 8; ++v) {
+                    const auto at = static_cast<std::size_t>(nodes[8 * n + v]);
+                    ASSERT_LT(3 * at + 2, points.size());
+                    p.emplace_back(points[3 * at], points[3 * at + 1], points[3 * at + 2]);
+                }
+                // Mean edge in each direction; VTK lists the corners of the lower face, then
+                // those of the upper face, both counter-clockwise.
+                const Vec3 e1 = (p[1] + p[2] + p[5] + p[6] - p[0] - p[3] - p[4] - p[7]) / 4;
+                const Vec3 e2 = (p[2] + p[3] + p[6] + p[7] - p[0] - p[1] - p[4] - p[5]) / 4;
+                const Vec3 e3 = (p[4] + p[5] + p[6] + p[7] - p[0] - p[1] - p[2] - p[3]) / 4;
+                EXPECT_GT(e1.cross(e2).dot(e3), 0.0) << "cell " << n;
+            }
+        }
+    }
+}
+
+// The order of the cells has to match the order of the exported values.
+TEST(VtuWriter, ValuesBelongToTheirCells)
+{
+    const auto   m = createMesh3D(4, 3, 2, 1.0, 2.0, 3.0);
+    CellVariable c = createCellVariable(m.MS, 0.0);
+    const int    nx = 4, ny = 3, nz = 2;
+
+    // phi = x + 10 y + 100 z at the cell centres.
+    for (int k = 0; k < nz; ++k) {
+        for (int j = 0; j < ny; ++j) {
+            for (int i = 0; i < nx; ++i) {
+                c.Value.data()[(i + 1) + (nx + 2) * ((j + 1) + (ny + 2) * (k + 1))] =
+                    m.MS.Cellcenters.X(i) + 10 * m.MS.Cellcenters.Y(j) +
+                    100 * m.MS.Cellcenters.Z(k);
+            }
+        }
+    }
+    exportVtu(m.MS, c, "vtu_order.vtu", VtuFormat::Binary);
+
+    const std::string txt    = readFile("vtu_order.vtu");
+    const auto        points = readArray<double>(txt, "Points");
+    const auto        nodes  = readArray<std::int64_t>(txt, "connectivity");
+    const auto        phi    = readArray<double>(txt, "phi");
+    ASSERT_EQ(phi.size(), static_cast<std::size_t>(nx * ny * nz));
+    for (std::size_t n = 0; n < phi.size(); ++n) {
+        Vec3 centre = Vec3::Zero();
+        for (int v = 0; v < 8; ++v) {
+            const auto at = static_cast<std::size_t>(nodes[8 * n + v]);
+            centre += Vec3(points[3 * at], points[3 * at + 1], points[3 * at + 2]) / 8;
+        }
+        EXPECT_NEAR(phi[n], centre.dot(Vec3(1, 10, 100)), 1e-10) << "cell " << n;
+    }
 }
 
 // Cylindrical 3D axes are (r, theta, z): the node at r=1, theta=0, z=5 is (1, 0, 5).
@@ -76,52 +215,4 @@ TEST(VtuWriter, Cylindrical3DMapsSecondAxisToAngle)
     auto m = createMeshCylindrical3D(1, 2, 1, 1.0, 1.0, 5.0);
     exportVtu(m.MS, createCellVariable(m.MS, 1.0), "vtu_cylindrical3d.vtu");
     EXPECT_NE(readFile("vtu_cylindrical3d.vtu").find(" 1 0 5 "), std::string::npos);
-}
-
-TEST(VtuWriter, RadialWritesStructuredPoints)
-{
-    auto m = createMeshRadial2D(6, 12, 1.0, 6.283185307179586);
-    auto c = createCellVariable(m.MS, 2.0);
-    exportVtu(m.MS, c, "vtu_radial.vtu");
-
-    const std::string txt = readFile("vtu_radial.vtu");
-    EXPECT_NE(txt.find("StructuredGrid"), std::string::npos);
-    EXPECT_NE(txt.find("<Points>"), std::string::npos);
-    EXPECT_NE(txt.find("NumberOfComponents=\"3\""), std::string::npos);
-}
-
-TEST(VtuWriter, BinaryRoundTripValues)
-{
-    auto m = createMesh1D(4, 1.0);
-    auto c = createCellVariable(m.MS, 0.0);
-    for (int i = 0; i < 4; ++i) {
-        c.Value(i + 1, 0) = static_cast<double>(i) + 0.25;
-    }
-
-    exportVtu(m.MS, c, "vtu_binary.vtu", VtuFormat::Binary);
-    const std::string txt = readFile("vtu_binary.vtu");
-    ASSERT_NE(txt.find("format=\"binary\""), std::string::npos);
-
-    // Locate the CellData "phi" array payload.
-    const std::string key = "Name=\"phi\"";
-    const auto        kp  = txt.find(key);
-    ASSERT_NE(kp, std::string::npos);
-    const auto open  = txt.find('>', kp);
-    const auto close = txt.find("</DataArray>", open);
-    ASSERT_NE(close, std::string::npos);
-    std::string payload = txt.substr(open + 1, close - open - 1);
-
-    const std::vector<unsigned char> bytes = base64Decode(payload);
-    ASSERT_GE(bytes.size(), sizeof(std::uint64_t));
-
-    std::uint64_t nBytes = 0;
-    std::memcpy(&nBytes, bytes.data(), sizeof(std::uint64_t));
-    ASSERT_EQ(nBytes, 4u * sizeof(double));
-    ASSERT_EQ(bytes.size(), sizeof(std::uint64_t) + nBytes);
-
-    std::vector<double> vals(4);
-    std::memcpy(vals.data(), bytes.data() + sizeof(std::uint64_t), nBytes);
-    for (int i = 0; i < 4; ++i) {
-        EXPECT_DOUBLE_EQ(vals[i], static_cast<double>(i) + 0.25);
-    }
 }

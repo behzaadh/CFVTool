@@ -102,9 +102,9 @@ The original MATLAB implementation lives in `matlab/`. C++ examples in `Examples
 | `Examples/Tutorial/` | Yes | Diffusion (1D/2D/3D), convection-diffusion, TVD, Poisson, wave, radial/spherical, etc. |
 | `Examples/Validation/` | Yes | `heat_transfer_1d` runs the Dirichlet and Neumann cases and validates against the analytical `erf` solutions. |
 | `Examples/External/Diffusion1DSpherical` | Yes | `diffusion_1d_spherical_transient` — transient spherical diffusion with a mass-conservation check. |
-| `Examples/External/SteadyLidDrivenCavity` | No | Not converted yet. `RhieChow` and `gradientCellTerm` are available; the SIMPLE loop and momentum equation remain. |
-| `Examples/External/PhaseChangeEnthalpyMethod` | No | Not converted yet. The variable-coefficient `transientTerm` it needs is available. |
-| `Examples/External/InjectionHClCoreFloodProblem` | No | Not converted yet. Solves its equations one after another with linear solves. |
+| `Examples/External/SteadyLidDrivenCavity` | Yes | `lid_driven_cavity` — SIMPLE with Rhie-Chow interpolation, checked against Ghia et al. at Re = 100. `channel_flow` — the Couette and Poiseuille test cases, checked against the exact profiles. |
+| `Examples/External/PhaseChangeEnthalpyMethod` | Yes | `phase_change_enthalpy` — all three cases; the Stefan problem is checked against the exact interface position. |
+| `Examples/External/InjectionHClCoreFloodProblem` | Yes | `acidizing_core_flood` — wormhole growth up to breakthrough. |
 | `Examples/Advanced/` (Buckley-Leverett) | No | Not converted yet. Field arithmetic, `funceval`, block assembly, relative permeability and capillary pressure are available. |
 
 The main library features used by the unconverted examples are in place (see `docs/fields.md` and `docs/solvers_and_pipeline.md`). Still missing is the random permeability generator `field2d`.

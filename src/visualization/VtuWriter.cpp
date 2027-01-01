@@ -1,13 +1,13 @@
 /**
  * @file VtuWriter.cpp
- * @brief VTK XML structured-grid writer (no VTK dependency).
+ * @brief VTK XML unstructured-grid writer (no VTK dependency).
  *
  * @details
- * Exports interior cells of any @ref CFVTool_global.h geometry. Cartesian and
- * axisymmetric \((r,z)\) grids become a `RectilinearGrid`; radial, cylindrical-3D
- * and spherical-3D grids are mapped to physical Cartesian node coordinates and
- * written as a `StructuredGrid`. ASCII or base64 binary encoding is selected at
- * construction time.
+ * Exports interior cells of any @ref CFVTool_global.h geometry as an
+ * `UnstructuredGrid` of hexahedra, the grid type that ParaView expects in a
+ * `.vtu` file. Radial, cylindrical-3D and spherical-3D grids are mapped to
+ * physical Cartesian node coordinates. ASCII or base64 binary encoding is
+ * selected at construction time.
  *
  * Chapter: @ref visualization.
  */
@@ -17,6 +17,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iomanip>
@@ -76,6 +77,36 @@ VectorXd axisNodes(const VectorXd& faces, int nCells)
     return nodes;
 }
 
+/** @brief Write one `DataArray` element; `type` is the VTK name of `T`. */
+template <typename T>
+void writeDataArray(std::ostream&         out,
+                    VtuFormat             format,
+                    const char*           type,
+                    const std::string&    name,
+                    const std::vector<T>& values,
+                    int                   components = 1)
+{
+    out << "        <DataArray type=\"" << type << "\" Name=\"" << name
+        << "\" NumberOfComponents=\"" << components << "\" format=\""
+        << (format == VtuFormat::Binary ? "binary" : "ascii") << "\">\n          ";
+
+    if (format == VtuFormat::Ascii) {
+        out << std::setprecision(10);
+        for (const T& v : values) {
+            out << +v << ' '; // unary plus prints 8-bit integers as numbers
+        }
+    } else {
+        const std::uint64_t nBytes = static_cast<std::uint64_t>(values.size()) * sizeof(T);
+        std::vector<unsigned char> buf(sizeof(std::uint64_t) + nBytes);
+        std::memcpy(buf.data(), &nBytes, sizeof(std::uint64_t));
+        if (nBytes > 0) {
+            std::memcpy(buf.data() + sizeof(std::uint64_t), values.data(), nBytes);
+        }
+        out << base64Encode(buf.data(), buf.size());
+    }
+    out << "\n        </DataArray>\n";
+}
+
 } // namespace
 
 bool isCurvilinear(const MeshStructure& mesh)
@@ -97,137 +128,77 @@ VtuWriter::~VtuWriter()
     }
 }
 
-void VtuWriter::writeHeader(const char* gridType)
-{
-    out_ << "<VTKFile type=\"" << gridType
-         << "\" version=\"1.0\" byte_order=\"LittleEndian\" header_type=\"UInt64\">\n";
-}
-
-void VtuWriter::writeDataArray(const char*                type,
-                               const std::string&         name,
-                               const std::vector<double>& values,
-                               int                        components)
-{
-    out_ << "        <DataArray type=\"" << type << "\" Name=\"" << name
-         << "\" NumberOfComponents=\"" << components << "\" format=\""
-         << (format_ == VtuFormat::Binary ? "binary" : "ascii") << "\">\n";
-
-    if (format_ == VtuFormat::Ascii) {
-        out_ << "          " << std::setprecision(10);
-        for (double v : values) {
-            out_ << v << ' ';
-        }
-        out_ << '\n';
-    } else {
-        const std::uint64_t nBytes = static_cast<std::uint64_t>(values.size()) * sizeof(double);
-        std::vector<unsigned char> buf(sizeof(std::uint64_t) + nBytes);
-        std::memcpy(buf.data(), &nBytes, sizeof(std::uint64_t));
-        if (nBytes > 0) {
-            std::memcpy(buf.data() + sizeof(std::uint64_t), values.data(), nBytes);
-        }
-        out_ << "          " << base64Encode(buf.data(), buf.size()) << '\n';
-    }
-    out_ << "        </DataArray>\n";
-}
-
 void VtuWriter::writeGrid(const MeshStructure& mesh)
 {
-    if (isCurvilinear(mesh)) {
-        writeStructuredGrid(mesh);
-    } else {
-        writeRectilinearGrid(mesh);
-    }
-}
+    // Node coordinates along the three mesh axes.
+    const VectorXd a = axisNodes(mesh.Facecenters.X, mesh.Dims[0]);
+    const VectorXd b = axisNodes(mesh.Facecenters.Y, mesh.Dims[1]);
+    const VectorXd c = axisNodes(mesh.Facecenters.Z, mesh.Dims[2]);
 
-void VtuWriter::writeRectilinearGrid(const MeshStructure& mesh)
-{
-    const int Nx = mesh.Dims[0];
-    const int Ny = mesh.Dims[1];
-    const int Nz = mesh.Dims[2];
-
-    const VectorXd xc = axisNodes(mesh.Facecenters.X, Nx);
-    const VectorXd yc = axisNodes(mesh.Facecenters.Y, Ny);
-    const VectorXd zc = axisNodes(mesh.Facecenters.Z, Nz);
-
-    const int ex = static_cast<int>(xc.size()) - 1;
-    const int ey = static_cast<int>(yc.size()) - 1;
-    const int ez = static_cast<int>(zc.size()) - 1;
-
-    writeHeader("RectilinearGrid");
-    out_ << "  <RectilinearGrid WholeExtent=\"0 " << ex << " 0 " << ey << " 0 " << ez << "\">\n";
-    out_ << "    <Piece Extent=\"0 " << ex << " 0 " << ey << " 0 " << ez << "\">\n";
-    out_ << "      <Coordinates>\n";
-
-    auto coord = [&](const char* tag, const VectorXd& c) {
-        writeDataArray("Float64", tag, std::vector<double>(c.data(), c.data() + c.size()), 1);
-    };
-    coord("XCoordinates", xc);
-    coord("YCoordinates", yc);
-    coord("ZCoordinates", zc);
-
-    out_ << "      </Coordinates>\n";
-    kind_        = Kind::Rectilinear;
-    gridWritten_ = true;
-    openCellData();
-}
-
-void VtuWriter::writeStructuredGrid(const MeshStructure& mesh)
-{
-    const int Nx = mesh.Dims[0];
-    const int Ny = mesh.Dims[1];
-    const int Nz = mesh.Dims[2];
-
-    const VectorXd rc = axisNodes(mesh.Facecenters.X, Nx);
-    const VectorXd ac = axisNodes(mesh.Facecenters.Y, Ny); // angle theta
-    const VectorXd bc = axisNodes(mesh.Facecenters.Z, Nz); // axial z (cyl) or phi (sph)
-
-    const int ni = static_cast<int>(rc.size());
-    const int nj = static_cast<int>(ac.size());
-    const int nk = static_cast<int>(bc.size());
+    const std::int64_t ni = a.size();
+    const std::int64_t nj = b.size();
+    const std::int64_t nk = c.size();
 
     const double dim = mesh.Dimension;
 
-    // Map (node i,j,k) -> physical (x,y,z) for the active geometry.
-    auto point = [&](int i, int j, int k) -> std::array<double, 3> {
-        const double r = rc(i);
-        if (dim == eRadial_2D) {
-            const double theta = ac(j);
-            return {r * std::cos(theta), r * std::sin(theta), 0.0};
+    // Map node (i, j, k) to physical (x, y, z).
+    auto point = [&](std::int64_t i, std::int64_t j, std::int64_t k) -> std::array<double, 3> {
+        if (dim == eRadial_2D || dim == eCylindrical_3D) { // r, theta, z
+            return {a(i) * std::cos(b(j)), a(i) * std::sin(b(j)), c(k)};
         }
-        if (dim == eCylindrical_3D) {
-            const double theta = ac(j);
-            return {r * std::cos(theta), r * std::sin(theta), bc(k)};
+        if (dim == eSpherical_3D) { // r, theta (polar), phi (azimuth)
+            return {a(i) * std::sin(b(j)) * std::cos(c(k)),
+                    a(i) * std::sin(b(j)) * std::sin(c(k)),
+                    a(i) * std::cos(b(j))};
         }
-        // eSpherical_3D: r, theta (polar), phi (azimuth)
-        const double theta = ac(j);
-        const double phi   = bc(k);
-        return {r * std::sin(theta) * std::cos(phi),
-                r * std::sin(theta) * std::sin(phi),
-                r * std::cos(theta)};
+        return {a(i), b(j), c(k)};
     };
 
-    writeHeader("StructuredGrid");
-    out_ << "  <StructuredGrid WholeExtent=\"0 " << ni - 1 << " 0 " << nj - 1 << " 0 " << nk - 1
-         << "\">\n";
-    out_ << "    <Piece Extent=\"0 " << ni - 1 << " 0 " << nj - 1 << " 0 " << nk - 1 << "\">\n";
-    out_ << "      <Points>\n";
-
-    std::vector<double> pts;
-    pts.reserve(static_cast<std::size_t>(ni) * nj * nk * 3);
-    for (int k = 0; k < nk; ++k) {
-        for (int j = 0; j < nj; ++j) {
-            for (int i = 0; i < ni; ++i) {
+    std::vector<double> points;
+    points.reserve(static_cast<std::size_t>(3 * ni * nj * nk));
+    for (std::int64_t k = 0; k < nk; ++k) {
+        for (std::int64_t j = 0; j < nj; ++j) {
+            for (std::int64_t i = 0; i < ni; ++i) {
                 const std::array<double, 3> p = point(i, j, k);
-                pts.push_back(p[0]);
-                pts.push_back(p[1]);
-                pts.push_back(p[2]);
+                points.insert(points.end(), p.begin(), p.end());
             }
         }
     }
-    writeDataArray("Float64", "Points", pts, 3);
 
-    out_ << "      </Points>\n";
-    kind_        = Kind::Structured;
+    // One hexahedron per cell, in the same order as interiorValues().
+    const std::size_t nCells = static_cast<std::size_t>((ni - 1) * (nj - 1) * (nk - 1));
+    std::vector<std::int64_t> connectivity;
+    std::vector<std::int64_t> offsets;
+    connectivity.reserve(8 * nCells);
+    offsets.reserve(nCells);
+    for (std::int64_t k = 0; k + 1 < nk; ++k) {
+        for (std::int64_t j = 0; j + 1 < nj; ++j) {
+            for (std::int64_t i = 0; i + 1 < ni; ++i) {
+                const std::int64_t n   = i + ni * (j + nj * k);
+                const std::int64_t top = n + ni * nj;
+                connectivity.insert(connectivity.end(),
+                                    {n, n + 1, n + 1 + ni, n + ni,
+                                     top, top + 1, top + 1 + ni, top + ni});
+                offsets.push_back(static_cast<std::int64_t>(connectivity.size()));
+            }
+        }
+    }
+    const std::vector<std::uint8_t> types(nCells, 12); // VTK_HEXAHEDRON
+
+    out_ << "<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" byte_order=\"LittleEndian\" "
+            "header_type=\"UInt64\">\n"
+         << "  <UnstructuredGrid>\n"
+         << "    <Piece NumberOfPoints=\"" << ni * nj * nk << "\" NumberOfCells=\"" << nCells
+         << "\">\n"
+         << "      <Points>\n";
+    writeDataArray(out_, format_, "Float64", "Points", points, 3);
+    out_ << "      </Points>\n"
+         << "      <Cells>\n";
+    writeDataArray(out_, format_, "Int64", "connectivity", connectivity);
+    writeDataArray(out_, format_, "Int64", "offsets", offsets);
+    writeDataArray(out_, format_, "UInt8", "types", types);
+    out_ << "      </Cells>\n";
+
     gridWritten_ = true;
     openCellData();
 }
@@ -252,8 +223,8 @@ void VtuWriter::writeCellScalar(const std::string& name, const CellVariable& fie
 void VtuWriter::writeCellScalarRaw(const std::string& name, const VectorXd& values)
 {
     openCellData();
-    writeDataArray("Float64", name,
-                   std::vector<double>(values.data(), values.data() + values.size()), 1);
+    writeDataArray(out_, format_, "Float64", name,
+                   std::vector<double>(values.data(), values.data() + values.size()));
 }
 
 void VtuWriter::close()
@@ -265,8 +236,8 @@ void VtuWriter::close()
         if (cellDataOpen_) {
             out_ << "      </CellData>\n";
         }
-        out_ << "    </Piece>\n";
-        out_ << (kind_ == Kind::Structured ? "  </StructuredGrid>\n" : "  </RectilinearGrid>\n");
+        out_ << "    </Piece>\n"
+             << "  </UnstructuredGrid>\n";
     }
     out_ << "</VTKFile>\n";
     out_.close();

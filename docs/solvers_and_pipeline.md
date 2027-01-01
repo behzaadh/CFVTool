@@ -13,8 +13,8 @@ where \(\boldsymbol{\phi}\) includes ghost-cell unknowns. `solvePDE` (`solvers/S
 ## solvePDE algorithm
 
 1. Scale rows and columns to a largest entry of 1, so that equations with very small coefficients are not mistaken for empty ones.
-2. If `M.rows() < 500`: convert to dense and solve with column-pivoted QR (robust for small tutorial grids).
-3. Else: `Eigen::SparseLU` factorization and back-substitution.
+2. `Eigen::SparseLU` factorization and back-substitution.
+3. If the matrix is singular and has fewer than 500 rows, use a dense orthogonal decomposition instead. This gives a least-squares solution, for example for a closed domain without a time term.
 4. Map solution vector back to `(Nx+2)×(Ny+2)` layout (or 3D flat vector).
 5. Return `CellVariable(mesh, phival)`.
 
@@ -103,7 +103,7 @@ exportVtu  -->  ParaView
 
 ## Examples
 
-Fifteen tutorials in `Examples/` mirror `matlab/Examples/Tutorial/`. Each writes VTK XML to `output/`. Run via CTest or directly from `build/Examples/Release/`.
+The programs in `Examples/` mirror the tutorial, validation and external examples in `matlab/Examples/`. Each writes VTK XML to `output/`. Run via CTest or directly from `build/Examples/Release/`.
 
 ## Testing
 

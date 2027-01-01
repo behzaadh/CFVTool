@@ -104,7 +104,7 @@ On a collocated grid, averaging the cell velocities to the faces hides a checker
 u_f = \overline{u}_f + \frac{V}{\overline{a_P}}\left(\overline{\frac{\partial p}{\partial x}}-\left.\frac{\partial p}{\partial x}\right|_f\right)
 \f]
 
-It follows MATLAB `RhieChow.m`: Cartesian 2D, no flow through the domain boundary, and no correction in the cells along walls parallel to the velocity component.
+It works on Cartesian 2D meshes and assumes that no flow crosses the domain boundary. The correction applies to every interior face; MATLAB `RhieChow.m` leaves it out next to the walls parallel to the velocity component. See `Examples/lid_driven_cavity.cpp`.
 
 ## Convection schemes
 

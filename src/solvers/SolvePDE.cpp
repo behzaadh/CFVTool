@@ -3,7 +3,7 @@
  * @brief Solution of \(\mathbf{M}\boldsymbol{\phi}=\mathbf{b}\) and explicit Euler stepping.
  *
  * @details
- * Small systems use dense QR for robustness; larger systems use `SparseLU`.
+ * Systems are solved with `SparseLU`. Small singular ones fall back to dense QR.
  * Solution vector is mapped back to `CellVariable` layout (with ghosts).
  *
  * Chapter: @ref solvers_and_pipeline.
@@ -59,17 +59,28 @@ VectorXd solveLinearSystem(const SpMat& M, const VectorXd& RHS)
     A                       = A * colScale.asDiagonal();
     const VectorXd b        = rowScale.cwiseProduct(RHS);
 
+    A.makeCompressed();
+    Eigen::SparseLU<SpMat> solver;
+    solver.compute(A);
+    const bool factorized = solver.info() == Eigen::Success;
+
     VectorXd y;
-    if (A.rows() < 500) {
-        y = MatrixXd(A).colPivHouseholderQr().solve(b);
-    } else {
-        A.makeCompressed();
-        Eigen::SparseLU<SpMat> solver;
-        solver.compute(A);
-        if (solver.info() != Eigen::Success) {
-            throw std::runtime_error("solveLinearSystem: the matrix is singular");
-        }
+    if (factorized) {
         y = solver.solve(b);
+    }
+    if (A.rows() < 500) {
+        // Rounding can hide a singular matrix from LU. The solution then does not satisfy the
+        // system. The comparison is written so that NaN also counts as a failure.
+        const bool solved = factorized && (A * y - b).norm() <= 1e-6 * b.norm();
+        if (!solved) {
+            // Unlike ColPivHouseholderQR::solve, this leaves out pivots below the threshold.
+            Eigen::CompleteOrthogonalDecomposition<MatrixXd> qr;
+            qr.setThreshold(1e-13);
+            qr.compute(MatrixXd(A));
+            y = qr.solve(b);
+        }
+    } else if (!factorized) {
+        throw std::runtime_error("solveLinearSystem: the matrix is singular");
     }
     if (!y.allFinite()) {
         throw std::runtime_error("solveLinearSystem: the solution is not finite");
