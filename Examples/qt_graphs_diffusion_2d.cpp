@@ -13,7 +13,7 @@ int main()
 {
     using namespace CFVTool;
 
-    auto m  = createMesh2D(20, 20, 1.0, 1.0);
+    auto m = createMesh2D(20, 20, 1.0, 1.0);
     auto BC = createBC(m.MS);
     BC.Left.B.col(0).setOnes();
     BC.Left.C.col(0).setOnes();
@@ -21,21 +21,23 @@ int main()
     BC.Right.C.col(0).setZero();
 
     auto Dface = harmonicMean(createCellVariable(m.MS, 1.0));
-    auto bc    = boundaryCondition(BC);
+    auto bc = boundaryCondition(BC);
     SpMat Mtotal = diffusionTerm(Dface) + std::get<0>(bc);
-    auto  c      = solvePDE(m.MS, Mtotal, std::get<1>(bc));
+    auto c = solvePDE(m.MS, Mtotal, std::get<1>(bc));
 
     const auto interior = interiorValues(c);
     std::cout << "phi min=" << interior.minCoeff() << " max=" << interior.maxCoeff() << '\n';
 
 #ifdef CFVTOOL_QT_GRAPHS
-    if (std::getenv("CFVTOOL_QT_SHOW")) {
+    if (std::getenv("CFVTOOL_QT_SHOW"))
+    {
         std::cout << "Opening Qt Graphs surface (close to exit)...\n";
         return showScalarFieldQt(m.MS, c, "Diffusion 2D", QtPlotStyle::Surface2D);
     }
 
-    ::QWidget* plot = createScalarFieldPlotWidget(m.MS, c, "Diffusion 2D", QtPlotStyle::Surface2D);
-    if (!plot) {
+    ::QWidget *plot = createScalarFieldPlotWidget(m.MS, c, "Diffusion 2D", QtPlotStyle::Surface2D);
+    if (!plot)
+    {
         std::cerr << "Qt plot widget creation failed\n";
         return 1;
     }

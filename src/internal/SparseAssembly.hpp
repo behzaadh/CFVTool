@@ -15,35 +15,38 @@
 #include <vector>
 #include <Eigen/Sparse>
 
-namespace CFVTool {
-namespace internal {
-
-using SpMat = Eigen::SparseMatrix<double>;
-
-/**
- * @brief Build compressed `SpMat` from triplet list (duplicate indices summed).
- */
-inline SpMat fromTriplets(int rows, int cols,
-                          const std::vector<Eigen::Triplet<double>>& triplets)
+namespace CFVTool
 {
-    SpMat M(rows, cols);
-    M.setFromTriplets(triplets.begin(), triplets.end());
-    M.makeCompressed();
-    return M;
-}
+    namespace internal
+    {
 
-/**
- * @brief Append one stencil coefficient; skips exact zero.
- */
-inline void addTriplet(std::vector<Eigen::Triplet<double>>& t,
-                       int row, int col, double value)
-{
-    if (value != 0.0) {
-        t.emplace_back(row, col, value);
-    }
-}
+        using SpMat = Eigen::SparseMatrix<double>;
 
-} // namespace internal
+        /**
+         * @brief Build compressed `SpMat` from triplet list (duplicate indices summed).
+         */
+        inline SpMat fromTriplets(int rows, int cols,
+                                  const std::vector<Eigen::Triplet<double>> &triplets)
+        {
+            SpMat M(rows, cols);
+            M.setFromTriplets(triplets.begin(), triplets.end());
+            M.makeCompressed();
+            return M;
+        }
+
+        /**
+         * @brief Append one stencil coefficient; skips exact zero.
+         */
+        inline void addTriplet(std::vector<Eigen::Triplet<double>> &t,
+                               int row, int col, double value)
+        {
+            if (value != 0.0)
+            {
+                t.emplace_back(row, col, value);
+            }
+        }
+
+    } // namespace internal
 } // namespace CFVTool
 
 #endif

@@ -5,10 +5,10 @@ using namespace CFVTool;
 
 TEST(DiffusionTest, Term1DConstantD)
 {
-    auto m  = createMesh1D(20, 1.0);
-    auto D  = createCellVariable(m.MS, 1.0);
+    auto m = createMesh1D(20, 1.0);
+    auto D = createCellVariable(m.MS, 1.0);
     auto Df = harmonicMean(D);
-    auto M  = diffusionTerm(Df);
+    auto M = diffusionTerm(Df);
 
     EXPECT_EQ(M.rows(), 22);
     EXPECT_GT(M.nonZeros(), 0);
@@ -16,20 +16,20 @@ TEST(DiffusionTest, Term1DConstantD)
 
 TEST(DiffusionTest, Term2D)
 {
-    auto m  = createMesh2D(5, 4, 1.0, 1.0);
-    auto D  = createCellVariable(m.MS, 1.0);
+    auto m = createMesh2D(5, 4, 1.0, 1.0);
+    auto D = createCellVariable(m.MS, 1.0);
     auto Df = harmonicMean(D);
-    auto M  = diffusionTerm(Df);
+    auto M = diffusionTerm(Df);
 
     EXPECT_EQ(M.rows(), 7 * 6);
 }
 
 TEST(DiffusionTest, Term3D)
 {
-    auto m  = createMesh3D(5, 5, 5, 1.0, 1.0, 1.0);
-    auto D  = createCellVariable(m.MS, 1.0);
+    auto m = createMesh3D(5, 5, 5, 1.0, 1.0, 1.0);
+    auto D = createCellVariable(m.MS, 1.0);
     auto Df = harmonicMean(D);
-    auto M  = diffusionTerm(Df);
+    auto M = diffusionTerm(Df);
 
     EXPECT_EQ(M.rows(), 7 * 7 * 7);
     EXPECT_EQ(Df.Xvalue.rows(), 6);
@@ -40,10 +40,10 @@ TEST(DiffusionTest, Term3D)
 
 TEST(DiffusionTest, Spherical1D)
 {
-    auto m  = createMeshSpherical1D(10, 1.0);
-    auto D  = createCellVariable(m.MS, 1.0);
+    auto m = createMeshSpherical1D(10, 1.0);
+    auto D = createCellVariable(m.MS, 1.0);
     auto Df = harmonicMean(D);
-    auto M  = diffusionTerm(Df);
+    auto M = diffusionTerm(Df);
     EXPECT_EQ(M.rows(), 12);
 }
 
@@ -58,9 +58,9 @@ TEST(ConvectionTest, Term1DBuild)
 
 TEST(ConvectionTest, DiffusionPlusConvection)
 {
-    auto m  = createMesh1D(50, 1.0);
+    auto m = createMesh1D(50, 1.0);
     auto Df = harmonicMean(createCellVariable(m.MS, 0.01));
-    auto u  = createFaceVariable(m.MS, 1.0);
-    auto M  = diffusionTerm(Df) + convectionTerm(u);
+    auto u = createFaceVariable(m.MS, 1.0);
+    auto M = diffusionTerm(Df) + convectionTerm(u);
     EXPECT_EQ(M.rows(), 52);
 }

@@ -17,55 +17,63 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace CFVTool {
-
-using internal::cellData;
-using internal::faceComponent;
-using internal::faceData;
-using internal::GridGeometry;
-using internal::Index;
-using internal::makeFaceVariable;
-
-CellVariable::CellVariable(const MeshStructure& domain, const MatrixXd& value)
-    : Domain(domain), Value(value)
-{}
-
-FaceVariable::FaceVariable(const MeshStructure& domain,
-                           const MatrixXd&      xvalue,
-                           const MatrixXd&      yvalue,
-                           const MatrixXd&      zvalue)
-    : Domain(domain), Xvalue(xvalue), Yvalue(yvalue), Zvalue(zvalue)
-{}
-
-CellVector::CellVector(const MeshStructure& domain,
-                       const MatrixXd&      xvalue,
-                       const MatrixXd&      yvalue,
-                       const MatrixXd&      zvalue)
-    : Domain(domain), Xvalue(xvalue), Yvalue(yvalue), Zvalue(zvalue)
-{}
-
-MatrixXd cellBoundary(const MatrixXd& phi, const BoundaryCondition& BC)
+namespace CFVTool
 {
-    const GridGeometry g(BC.Domain);
-    if (phi.size() != g.interiorSize()) {
-        throw std::invalid_argument("cellBoundary: expected one value per interior cell");
+
+    using internal::cellData;
+    using internal::faceComponent;
+    using internal::faceData;
+    using internal::GridGeometry;
+    using internal::Index;
+    using internal::makeFaceVariable;
+
+    CellVariable::CellVariable(const MeshStructure &domain, const MatrixXd &value)
+        : Domain(domain), Value(value)
+    {
     }
 
-    MatrixXd      result = MatrixXd::Zero(g.paddedRows(), g.paddedCols());
-    double*       out    = result.data();
-    const double* in     = phi.data();
-    g.forEachCell([&](int i, int j, int k) { out[g.cell(i, j, k)] = in[g.interior(i, j, k)]; });
+    FaceVariable::FaceVariable(const MeshStructure &domain,
+                               const MatrixXd &xvalue,
+                               const MatrixXd &yvalue,
+                               const MatrixXd &zvalue)
+        : Domain(domain), Xvalue(xvalue), Yvalue(yvalue), Zvalue(zvalue)
+    {
+    }
 
-    const sBC* low[3]  = {&BC.Left, &BC.Bottom, &BC.Back};
-    const sBC* high[3] = {&BC.Right, &BC.Top, &BC.Front};
+    CellVector::CellVector(const MeshStructure &domain,
+                           const MatrixXd &xvalue,
+                           const MatrixXd &yvalue,
+                           const MatrixXd &zvalue)
+        : Domain(domain), Xvalue(xvalue), Yvalue(yvalue), Zvalue(zvalue)
+    {
+    }
 
-    for (int axis = 0; axis < g.rank; ++axis) {
-        const sBC&  lo       = *low[axis];
-        const sBC&  hi       = *high[axis];
-        const bool  periodic = lo.Periodic || hi.Periodic;
-        const Index span     = (g.n[axis] - 1) * g.stride[axis];
+    MatrixXd cellBoundary(const MatrixXd &phi, const BoundaryCondition &BC)
+    {
+        const GridGeometry g(BC.Domain);
+        if (phi.size() != g.interiorSize())
+        {
+            throw std::invalid_argument("cellBoundary: expected one value per interior cell");
+        }
 
-        g.forEachCell([&](int i, int j, int k) {
+        MatrixXd result = MatrixXd::Zero(g.paddedRows(), g.paddedCols());
+        double *out = result.data();
+        const double *in = phi.data();
+        g.forEachCell([&](int i, int j, int k)
+                      { out[g.cell(i, j, k)] = in[g.interior(i, j, k)]; });
+
+        const sBC *low[3] = {&BC.Left, &BC.Bottom, &BC.Back};
+        const sBC *high[3] = {&BC.Right, &BC.Top, &BC.Front};
+
+        for (int axis = 0; axis < g.rank; ++axis)
+        {
+            const sBC &lo = *low[axis];
+            const sBC &hi = *high[axis];
+            const bool periodic = lo.Periodic || hi.Periodic;
+            const Index span = (g.n[axis] - 1) * g.stride[axis];
+
+            g.forEachCell([&](int i, int j, int k)
+                          {
             const int q = axis == 0 ? i : axis == 1 ? j : k;
             // Row and column of this face in the A, B, C arrays.
             const int row = axis == 0 ? j : i;
@@ -93,231 +101,265 @@ MatrixXd cellBoundary(const MatrixXd& phi, const BoundaryCondition& BC)
                     const double half = hi.B(row, col) / 2.0;
                     out[ghost] = (hi.C(row, col) - out[cell] * (half - slope)) / (half + slope);
                 }
-            }
-        });
-    }
-    return result;
-}
-
-CellVariable createCellVariable(const MeshStructure&     mesh,
-                                const MatrixXd&          cellval,
-                                const BoundaryCondition* BC)
-{
-    const GridGeometry g(mesh);
-    if (cellval.rows() == g.paddedRows() && cellval.cols() == g.paddedCols()) {
-        return CellVariable(mesh, cellval);
+            } });
+        }
+        return result;
     }
 
-    MatrixXd interior;
-    if (cellval.size() == 1) {
-        interior = MatrixXd::Constant(g.interiorRows(), g.interiorCols(), cellval(0, 0));
-    } else if (cellval.rows() == g.interiorRows() && cellval.cols() == g.interiorCols()) {
-        interior = cellval;
-    } else {
-        throw std::invalid_argument("createCellVariable: values do not match the mesh size");
-    }
-    return CellVariable(mesh, cellBoundary(interior, BC ? *BC : createBC(mesh)));
-}
+    CellVariable createCellVariable(const MeshStructure &mesh,
+                                    const MatrixXd &cellval,
+                                    const BoundaryCondition *BC)
+    {
+        const GridGeometry g(mesh);
+        if (cellval.rows() == g.paddedRows() && cellval.cols() == g.paddedCols())
+        {
+            return CellVariable(mesh, cellval);
+        }
 
-CellVariable createCellVariable(const MeshStructure&     mesh,
-                                double                   cellval,
-                                const BoundaryCondition* BC)
-{
-    return createCellVariable(mesh, MatrixXd::Constant(1, 1, cellval), BC);
-}
-
-FaceVariable createFaceVariable(const MeshStructure& mesh, double val)
-{
-    const GridGeometry g(mesh);
-    FaceVariable       f = makeFaceVariable(g, mesh);
-    for (int axis = 0; axis < g.rank; ++axis) {
-        faceComponent(f, axis).setConstant(val);
+        MatrixXd interior;
+        if (cellval.size() == 1)
+        {
+            interior = MatrixXd::Constant(g.interiorRows(), g.interiorCols(), cellval(0, 0));
+        }
+        else if (cellval.rows() == g.interiorRows() && cellval.cols() == g.interiorCols())
+        {
+            interior = cellval;
+        }
+        else
+        {
+            throw std::invalid_argument("createCellVariable: values do not match the mesh size");
+        }
+        return CellVariable(mesh, cellBoundary(interior, BC ? *BC : createBC(mesh)));
     }
-    return f;
-}
 
-CellVector createCellVector(const MeshStructure& mesh, double x, double y, double z)
-{
-    const GridGeometry g(mesh);
-    const auto         constant = [&](double v) {
-        return MatrixXd(MatrixXd::Constant(g.n[0], static_cast<Index>(g.n[1]) * g.n[2], v));
-    };
-    return CellVector(mesh, constant(x),
-                      g.rank > 1 ? constant(y) : MatrixXd(),
-                      g.rank > 2 ? constant(z) : MatrixXd());
-}
+    CellVariable createCellVariable(const MeshStructure &mesh,
+                                    double cellval,
+                                    const BoundaryCondition *BC)
+    {
+        return createCellVariable(mesh, MatrixXd::Constant(1, 1, cellval), BC);
+    }
 
-namespace {
+    FaceVariable createFaceVariable(const MeshStructure &mesh, double val)
+    {
+        const GridGeometry g(mesh);
+        FaceVariable f = makeFaceVariable(g, mesh);
+        for (int axis = 0; axis < g.rank; ++axis)
+        {
+            faceComponent(f, axis).setConstant(val);
+        }
+        return f;
+    }
 
-// MATLAB arithmeticMean uses (dx_left*phi_left + dx_right*phi_right)/(dx_left+dx_right).
-double weightedAvg(double a, double b, double wa, double wb)
-{
-    const double denom = wa + wb;
-    if (std::fabs(denom) < 1e-300) {
-        return 0.5 * (a + b);
-    }
-    return (wa * a + wb * b) / denom;
-}
-
-/** @brief Face field from `pair(phiLo, phiHi, widthLo, widthHi)`. */
-template <typename Pair>
-FaceVariable faceMean(const CellVariable& phi, Pair pair)
-{
-    const GridGeometry g(phi.Domain);
-    const double*      cells = cellData(g, phi);
-
-    FaceVariable result = makeFaceVariable(g, phi.Domain);
-    for (int axis = 0; axis < g.rank; ++axis) {
-        const VectorXd& w   = g.width(axis);
-        double*         out = faceComponent(result, axis).data();
-        g.forEachFace(axis, [&](Index f, Index lo, Index hi, int q, int, int) {
-            out[f] = pair(cells[lo], cells[hi], w[q], w[q + 1]);
-        });
-    }
-    return result;
-}
-
-/** @brief Face field from `value(cells, lo, hi, q, n, velocity, widths)`. */
-template <typename Value>
-FaceVariable upwindedMean(const CellVariable& phi, const FaceVariable& u, Value value)
-{
-    const GridGeometry g(phi.Domain);
-    const double*      cells = cellData(g, phi);
-
-    FaceVariable result = makeFaceVariable(g, phi.Domain);
-    for (int axis = 0; axis < g.rank; ++axis) {
-        const double* velocity = faceData(g, u, axis);
-        double*       out      = faceComponent(result, axis).data();
-        g.forEachFace(axis, [&](Index f, Index lo, Index hi, int q, int, int) {
-            out[f] = value(cells, lo, hi, q, g.n[axis], velocity[f], g.width(axis));
-        });
-    }
-    return result;
-}
-
-} // namespace
-
-FaceVariable harmonicMean(const CellVariable& phi)
-{
-    return faceMean(phi, [](double a, double b, double da, double db) {
-        const double denom = db * a + da * b;
-        return std::fabs(denom) < 1e-30 ? 0.0 : a * b * (da + db) / denom;
-    });
-}
-
-FluxLimiter fluxLimiter(const std::string& name)
-{
-    auto superbee = [](double r) {
-        return std::max(0.0, std::max(std::min(2.0 * r, 1.0), std::min(r, 2.0)));
-    };
-    if (name == "MinMod") {
-        return [](double r) { return (r > 0.0) ? std::min(r, 1.0) : 0.0; };
-    }
-    if (name == "VanLeer") {
-        return [](double r) { return (r + std::fabs(r)) / (1.0 + std::fabs(r)); };
-    }
-    if (name == "VanAlbada1") {
-        return [](double r) { return (r + r * r) / (1.0 + r * r); };
-    }
-    if (name == "VanAlbada2") {
-        return [](double r) { return 2.0 * r / (1.0 + r * r); };
-    }
-    if (name == "MUSCL") {
-        return [](double r) { return std::max(0.0, std::min(2.0 * r, std::min(0.5 * (1.0 + r), 2.0))); };
-    }
-    if (name == "Koren") {
-        return [](double r) { return std::max(0.0, std::min(2.0 * r, std::min((1.0 + 2.0 * r) / 3.0, 2.0))); };
-    }
-    if (name == "QUICK") {
-        return [](double r) { return std::max(0.0, std::min(2.0, std::min(2.0 * r, (3.0 + r) / 4.0))); };
-    }
-    if (name == "UMIST") {
-        return [](double r) {
-            return std::max(0.0, std::min(2.0, std::min(2.0 * r, std::min((1.0 + 3.0 * r) / 4.0, (3.0 + r) / 4.0))));
+    CellVector createCellVector(const MeshStructure &mesh, double x, double y, double z)
+    {
+        const GridGeometry g(mesh);
+        const auto constant = [&](double v)
+        {
+            return MatrixXd(MatrixXd::Constant(g.n[0], static_cast<Index>(g.n[1]) * g.n[2], v));
         };
+        return CellVector(mesh, constant(x),
+                          g.rank > 1 ? constant(y) : MatrixXd(),
+                          g.rank > 2 ? constant(z) : MatrixXd());
     }
-    if (name == "Osher") {
-        return [](double r) { return std::max(0.0, std::min(r, 1.5)); };
+
+    namespace
+    {
+
+        // MATLAB arithmeticMean uses (dx_left*phi_left + dx_right*phi_right)/(dx_left+dx_right).
+        double weightedAvg(double a, double b, double wa, double wb)
+        {
+            const double denom = wa + wb;
+            if (std::fabs(denom) < 1e-300)
+            {
+                return 0.5 * (a + b);
+            }
+            return (wa * a + wb * b) / denom;
+        }
+
+        /** @brief Face field from `pair(phiLo, phiHi, widthLo, widthHi)`. */
+        template <typename Pair>
+        FaceVariable faceMean(const CellVariable &phi, Pair pair)
+        {
+            const GridGeometry g(phi.Domain);
+            const double *cells = cellData(g, phi);
+
+            FaceVariable result = makeFaceVariable(g, phi.Domain);
+            for (int axis = 0; axis < g.rank; ++axis)
+            {
+                const VectorXd &w = g.width(axis);
+                double *out = faceComponent(result, axis).data();
+                g.forEachFace(axis, [&](Index f, Index lo, Index hi, int q, int, int)
+                              { out[f] = pair(cells[lo], cells[hi], w[q], w[q + 1]); });
+            }
+            return result;
+        }
+
+        /** @brief Face field from `value(cells, lo, hi, q, n, velocity, widths)`. */
+        template <typename Value>
+        FaceVariable upwindedMean(const CellVariable &phi, const FaceVariable &u, Value value)
+        {
+            const GridGeometry g(phi.Domain);
+            const double *cells = cellData(g, phi);
+
+            FaceVariable result = makeFaceVariable(g, phi.Domain);
+            for (int axis = 0; axis < g.rank; ++axis)
+            {
+                const double *velocity = faceData(g, u, axis);
+                double *out = faceComponent(result, axis).data();
+                g.forEachFace(axis, [&](Index f, Index lo, Index hi, int q, int, int)
+                              { out[f] = value(cells, lo, hi, q, g.n[axis], velocity[f], g.width(axis)); });
+            }
+            return result;
+        }
+
+    } // namespace
+
+    FaceVariable harmonicMean(const CellVariable &phi)
+    {
+        return faceMean(phi, [](double a, double b, double da, double db)
+                        {
+        const double denom = db * a + da * b;
+        return std::fabs(denom) < 1e-30 ? 0.0 : a * b * (da + db) / denom; });
     }
-    if (name == "Sweby") {
-        return [](double r) { return std::max(0.0, std::max(std::min(1.5 * r, 1.0), std::min(r, 1.5))); };
+
+    FluxLimiter fluxLimiter(const std::string &name)
+    {
+        auto superbee = [](double r)
+        {
+            return std::max(0.0, std::max(std::min(2.0 * r, 1.0), std::min(r, 2.0)));
+        };
+        if (name == "MinMod")
+        {
+            return [](double r)
+            { return (r > 0.0) ? std::min(r, 1.0) : 0.0; };
+        }
+        if (name == "VanLeer")
+        {
+            return [](double r)
+            { return (r + std::fabs(r)) / (1.0 + std::fabs(r)); };
+        }
+        if (name == "VanAlbada1")
+        {
+            return [](double r)
+            { return (r + r * r) / (1.0 + r * r); };
+        }
+        if (name == "VanAlbada2")
+        {
+            return [](double r)
+            { return 2.0 * r / (1.0 + r * r); };
+        }
+        if (name == "MUSCL")
+        {
+            return [](double r)
+            { return std::max(0.0, std::min(2.0 * r, std::min(0.5 * (1.0 + r), 2.0))); };
+        }
+        if (name == "Koren")
+        {
+            return [](double r)
+            { return std::max(0.0, std::min(2.0 * r, std::min((1.0 + 2.0 * r) / 3.0, 2.0))); };
+        }
+        if (name == "QUICK")
+        {
+            return [](double r)
+            { return std::max(0.0, std::min(2.0, std::min(2.0 * r, (3.0 + r) / 4.0))); };
+        }
+        if (name == "UMIST")
+        {
+            return [](double r)
+            {
+                return std::max(0.0, std::min(2.0, std::min(2.0 * r, std::min((1.0 + 3.0 * r) / 4.0, (3.0 + r) / 4.0))));
+            };
+        }
+        if (name == "Osher")
+        {
+            return [](double r)
+            { return std::max(0.0, std::min(r, 1.5)); };
+        }
+        if (name == "Sweby")
+        {
+            return [](double r)
+            { return std::max(0.0, std::max(std::min(1.5 * r, 1.0), std::min(r, 1.5))); };
+        }
+        if (name == "CHARM")
+        {
+            return [](double r)
+            { return (r > 0.0) ? r * (3.0 * r + 1.0) / ((r + 1.0) * (r + 1.0)) : 0.0; };
+        }
+        if (name == "HCUS")
+        {
+            return [](double r)
+            { return 1.5 * (r + std::fabs(r)) / (r + 2.0); };
+        }
+        if (name == "HQUICK")
+        {
+            return [](double r)
+            { return 2.0 * (r + std::fabs(r)) / (r + 3.0); };
+        }
+        return superbee;
     }
-    if (name == "CHARM") {
-        return [](double r) { return (r > 0.0) ? r * (3.0 * r + 1.0) / ((r + 1.0) * (r + 1.0)) : 0.0; };
+
+    FaceVariable arithmeticMean(const CellVariable &phi)
+    {
+        return faceMean(phi, [](double a, double b, double da, double db)
+                        { return weightedAvg(a, b, da, db); });
     }
-    if (name == "HCUS") {
-        return [](double r) { return 1.5 * (r + std::fabs(r)) / (r + 2.0); };
+
+    FaceVariable geometricMean(const CellVariable &phi)
+    {
+        return faceMean(phi, [](double a, double b, double da, double db)
+                        { return std::exp(weightedAvg(std::log(a), std::log(b), da, db)); });
     }
-    if (name == "HQUICK") {
-        return [](double r) { return 2.0 * (r + std::fabs(r)) / (r + 3.0); };
+
+    FaceVariable linearMean(const CellVariable &phi)
+    {
+        // Distance weighting swaps the cell-size weights (closer cell weighted more).
+        return faceMean(phi, [](double a, double b, double da, double db)
+                        { return weightedAvg(a, b, db, da); });
     }
-    return superbee;
-}
 
-FaceVariable arithmeticMean(const CellVariable& phi)
-{
-    return faceMean(phi, [](double a, double b, double da, double db) {
-        return weightedAvg(a, b, da, db);
-    });
-}
+    FaceVariable upwindMean(const CellVariable &phi, const FaceVariable &u)
+    {
+        return upwindedMean(phi, u, [](const double *c, Index lo, Index hi, int q, int n, double v, const VectorXd &)
+                            { return internal::upwindValue(c, lo, hi, q, n, v); });
+    }
 
-FaceVariable geometricMean(const CellVariable& phi)
-{
-    return faceMean(phi, [](double a, double b, double da, double db) {
-        return std::exp(weightedAvg(std::log(a), std::log(b), da, db));
-    });
-}
+    FaceVariable tvdMean(const CellVariable &phi, const FaceVariable &u, const std::string &limiter)
+    {
+        const FluxLimiter FL = fluxLimiter(limiter);
+        return upwindedMean(phi, u, [&](const double *c, Index lo, Index hi, int q, int n, double v, const VectorXd &w)
+                            { return internal::upwindValue(c, lo, hi, q, n, v) +
+                                     internal::tvdCorrection(c, lo, hi, q, n, v, w, FL); });
+    }
 
-FaceVariable linearMean(const CellVariable& phi)
-{
-    // Distance weighting swaps the cell-size weights (closer cell weighted more).
-    return faceMean(phi, [](double a, double b, double da, double db) {
-        return weightedAvg(a, b, db, da);
-    });
-}
+    MatrixXd interiorValues(const CellVariable &phi)
+    {
+        const GridGeometry g(phi.Domain);
+        const double *cells = cellData(g, phi);
+        MatrixXd result(g.interiorRows(), g.interiorCols());
+        double *out = result.data();
+        g.forEachCell([&](int i, int j, int k)
+                      { out[g.interior(i, j, k)] = cells[g.cell(i, j, k)]; });
+        return result;
+    }
 
-FaceVariable upwindMean(const CellVariable& phi, const FaceVariable& u)
-{
-    return upwindedMean(phi, u, [](const double* c, Index lo, Index hi, int q, int n, double v,
-                                   const VectorXd&) { return internal::upwindValue(c, lo, hi, q, n, v); });
-}
+    CellVariable cellVolume(const MeshStructure &mesh)
+    {
+        const GridGeometry g(mesh);
+        MatrixXd volume(g.interiorRows(), g.interiorCols());
+        double *out = volume.data();
+        g.forEachCell([&](int i, int j, int k)
+                      { out[g.interior(i, j, k)] = g.volume(i, j, k); });
+        return createCellVariable(mesh, volume);
+    }
 
-FaceVariable tvdMean(const CellVariable& phi, const FaceVariable& u, const std::string& limiter)
-{
-    const FluxLimiter FL = fluxLimiter(limiter);
-    return upwindedMean(phi, u, [&](const double* c, Index lo, Index hi, int q, int n, double v,
-                                    const VectorXd& w) {
-        return internal::upwindValue(c, lo, hi, q, n, v) +
-               internal::tvdCorrection(c, lo, hi, q, n, v, w, FL);
-    });
-}
-
-MatrixXd interiorValues(const CellVariable& phi)
-{
-    const GridGeometry g(phi.Domain);
-    const double*      cells = cellData(g, phi);
-    MatrixXd           result(g.interiorRows(), g.interiorCols());
-    double*            out = result.data();
-    g.forEachCell([&](int i, int j, int k) { out[g.interior(i, j, k)] = cells[g.cell(i, j, k)]; });
-    return result;
-}
-
-CellVariable cellVolume(const MeshStructure& mesh)
-{
-    const GridGeometry g(mesh);
-    MatrixXd           volume(g.interiorRows(), g.interiorCols());
-    double*            out = volume.data();
-    g.forEachCell([&](int i, int j, int k) { out[g.interior(i, j, k)] = g.volume(i, j, k); });
-    return createCellVariable(mesh, volume);
-}
-
-double domainInt(const CellVariable& phi)
-{
-    const GridGeometry g(phi.Domain);
-    const double*      cells = cellData(g, phi);
-    double             sum   = 0.0;
-    g.forEachCell([&](int i, int j, int k) { sum += g.volume(i, j, k) * cells[g.cell(i, j, k)]; });
-    return sum;
-}
+    double domainInt(const CellVariable &phi)
+    {
+        const GridGeometry g(phi.Domain);
+        const double *cells = cellData(g, phi);
+        double sum = 0.0;
+        g.forEachCell([&](int i, int j, int k)
+                      { sum += g.volume(i, j, k) * cells[g.cell(i, j, k)]; });
+        return sum;
+    }
 
 } // namespace CFVTool

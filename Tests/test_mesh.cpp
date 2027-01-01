@@ -5,18 +5,20 @@ using namespace CFVTool;
 
 TEST(MeshTest, CreateMesh1DUniform)
 {
-    const int    Nx = 10;
+    const int Nx = 10;
     const double Lx = 1.0;
     const double dx = Lx / Nx;
-    auto         m  = createMesh1D(Nx, Lx);
+    auto m = createMesh1D(Nx, Lx);
 
     EXPECT_DOUBLE_EQ(m.MS.Dimension, eCartesian_1D);
     EXPECT_EQ(m.MS.Dims[0], Nx);
 
-    for (int i = 0; i < m.MS.Cellsize.X.size(); ++i) {
+    for (int i = 0; i < m.MS.Cellsize.X.size(); ++i)
+    {
         EXPECT_NEAR(m.MS.Cellsize.X[i], dx, 1e-12);
     }
-    for (int i = 0; i < m.MS.Cellcenters.X.size(); ++i) {
+    for (int i = 0; i < m.MS.Cellcenters.X.size(); ++i)
+    {
         EXPECT_NEAR(m.MS.Cellcenters.X[i], (i + 1) * dx - dx / 2.0, 1e-12);
     }
 }

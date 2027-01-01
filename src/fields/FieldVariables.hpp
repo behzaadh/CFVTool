@@ -21,160 +21,161 @@
 #include <functional>
 #include <string>
 
-namespace CFVTool {
-
-/**
- * @defgroup cfvtool_fields Field variables
- * @brief Storage for \(\phi\) at cells and \(D, u\) at faces.
- * @{
- */
-
-/**
- * @brief Scalar field stored at cell centers (including ghost layer).
- *
- * `Value` layout:
- * - 1D: \((N_x+2)\times 1\)
- * - 2D: \((N_x+2)\times(N_y+2)\)
- * - 3D: flattened \((N_x+2)(N_y+2)(N_z+2)\times 1\)
- */
-struct CellVariable
+namespace CFVTool
 {
-    CellVariable() = default;
-    CellVariable(const MeshStructure& domain, const MatrixXd& value);
 
-    MeshStructure Domain;
-    MatrixXd      Value; ///< \(\phi_P\) at each cell index
-};
+    /**
+     * @defgroup cfvtool_fields Field variables
+     * @brief Storage for \(\phi\) at cells and \(D, u\) at faces.
+     * @{
+     */
 
-/**
- * @brief Tensor components on staggered faces for flux evaluation.
- *
- * | Member | Staggering (2D) | Flux direction |
- * |--------|-----------------|----------------|
- * | `Xvalue` | \((N_x+1)\times N_y\) (2D) or \((N_x+1)\times N_y N_z\) (3D) | \(x\) (east/west) |
- * | `Yvalue` | \(N_x\times(N_y+1)\) (2D) or \(N_x\times(N_y+1)N_z\) (3D) | \(y\) (north/south) |
- * | `Zvalue` | 3D: \(N_x\times N_y(N_z+1)\) | \(z\) |
- */
-struct FaceVariable
-{
-    FaceVariable() = default;
-    FaceVariable(const MeshStructure& domain,
-                 const MatrixXd&      xvalue,
-                 const MatrixXd&      yvalue = MatrixXd(),
-                 const MatrixXd&      zvalue = MatrixXd());
+    /**
+     * @brief Scalar field stored at cell centers (including ghost layer).
+     *
+     * `Value` layout:
+     * - 1D: \((N_x+2)\times 1\)
+     * - 2D: \((N_x+2)\times(N_y+2)\)
+     * - 3D: flattened \((N_x+2)(N_y+2)(N_z+2)\times 1\)
+     */
+    struct CellVariable
+    {
+        CellVariable() = default;
+        CellVariable(const MeshStructure &domain, const MatrixXd &value);
 
-    MeshStructure Domain;
-    MatrixXd      Xvalue;
-    MatrixXd      Yvalue;
-    MatrixXd      Zvalue;
-};
+        MeshStructure Domain;
+        MatrixXd Value; ///< \(\phi_P\) at each cell index
+    };
 
-/** @brief Vector field \f$(\phi_x,\phi_y,\phi_z)\) at cell centers. */
-struct CellVector
-{
-    CellVector() = default;
-    CellVector(const MeshStructure& domain,
-               const MatrixXd&      xvalue,
-               const MatrixXd&      yvalue = MatrixXd(),
-               const MatrixXd&      zvalue = MatrixXd());
+    /**
+     * @brief Tensor components on staggered faces for flux evaluation.
+     *
+     * | Member | Staggering (2D) | Flux direction |
+     * |--------|-----------------|----------------|
+     * | `Xvalue` | \((N_x+1)\times N_y\) (2D) or \((N_x+1)\times N_y N_z\) (3D) | \(x\) (east/west) |
+     * | `Yvalue` | \(N_x\times(N_y+1)\) (2D) or \(N_x\times(N_y+1)N_z\) (3D) | \(y\) (north/south) |
+     * | `Zvalue` | 3D: \(N_x\times N_y(N_z+1)\) | \(z\) |
+     */
+    struct FaceVariable
+    {
+        FaceVariable() = default;
+        FaceVariable(const MeshStructure &domain,
+                     const MatrixXd &xvalue,
+                     const MatrixXd &yvalue = MatrixXd(),
+                     const MatrixXd &zvalue = MatrixXd());
 
-    MeshStructure Domain;
-    MatrixXd      Xvalue;
-    MatrixXd      Yvalue;
-    MatrixXd      Zvalue;
-};
+        MeshStructure Domain;
+        MatrixXd Xvalue;
+        MatrixXd Yvalue;
+        MatrixXd Zvalue;
+    };
 
-/**
- * @brief Pad interior values with ghost cells that satisfy the boundary conditions.
- *
- * Each ghost value solves the same relation that `boundaryCondition` assembles, e.g. at the
- * left boundary \(A(\phi_1-\phi_0)/\Delta x + B(\phi_0+\phi_1)/2 = C\). For angular directions
- * the cell width is an arc length. Periodic boundaries copy the opposite interior cell.
- * Works for every geometry; corner and edge ghosts are zero because no operator reads them.
- */
-MatrixXd cellBoundary(const MatrixXd& phi, const BoundaryCondition& BC);
+    /** @brief Vector field \f$(\phi_x,\phi_y,\phi_z)\) at cell centers. */
+    struct CellVector
+    {
+        CellVector() = default;
+        CellVector(const MeshStructure &domain,
+                   const MatrixXd &xvalue,
+                   const MatrixXd &yvalue = MatrixXd(),
+                   const MatrixXd &zvalue = MatrixXd());
 
-/** @name Per-geometry names
- * Kept for source compatibility. The geometry is always taken from the mesh.
- * @{ */
-inline MatrixXd cellBoundary1D(const MatrixXd& phi, const BoundaryCondition& BC) { return cellBoundary(phi, BC); }
-inline MatrixXd cellBoundary2D(const MatrixXd& phi, const BoundaryCondition& BC) { return cellBoundary(phi, BC); }
-inline MatrixXd cellBoundary3D(const MatrixXd& phi, const BoundaryCondition& BC) { return cellBoundary(phi, BC); }
-inline MatrixXd cellBoundaryRadial2D(const MatrixXd& phi, const BoundaryCondition& BC) { return cellBoundary(phi, BC); }
-/** @} */
+        MeshStructure Domain;
+        MatrixXd Xvalue;
+        MatrixXd Yvalue;
+        MatrixXd Zvalue;
+    };
 
-/**
- * @brief Create a cell field with optional BC-based ghost fill.
- * @param mesh Target grid.
- * @param cellval Interior values (scalar, matrix, or full padded array). Throws
- *                `std::invalid_argument` if the size does not match the mesh.
- * @param BC If non-null, used for `cellBoundary`; else `createBC(mesh)`.
- */
-CellVariable createCellVariable(const MeshStructure&          mesh,
-                                const MatrixXd&               cellval,
-                                const BoundaryCondition*      BC = nullptr);
-/** @overload Scalar constant initializer. */
-CellVariable createCellVariable(const MeshStructure&     mesh,
-                                double                   cellval,
-                                const BoundaryCondition* BC = nullptr);
+    /**
+     * @brief Pad interior values with ghost cells that satisfy the boundary conditions.
+     *
+     * Each ghost value solves the same relation that `boundaryCondition` assembles, e.g. at the
+     * left boundary \(A(\phi_1-\phi_0)/\Delta x + B(\phi_0+\phi_1)/2 = C\). For angular directions
+     * the cell width is an arc length. Periodic boundaries copy the opposite interior cell.
+     * Works for every geometry; corner and edge ghosts are zero because no operator reads them.
+     */
+    MatrixXd cellBoundary(const MatrixXd &phi, const BoundaryCondition &BC);
 
-/** @brief Uniform face field (velocity or diffusivity) for all faces. */
-FaceVariable createFaceVariable(const MeshStructure& mesh, double val);
-/** @brief Uniform cell vector field. */
-CellVector   createCellVector(const MeshStructure& mesh, double x, double y = 0, double z = 0);
+    /** @name Per-geometry names
+     * Kept for source compatibility. The geometry is always taken from the mesh.
+     * @{ */
+    inline MatrixXd cellBoundary1D(const MatrixXd &phi, const BoundaryCondition &BC) { return cellBoundary(phi, BC); }
+    inline MatrixXd cellBoundary2D(const MatrixXd &phi, const BoundaryCondition &BC) { return cellBoundary(phi, BC); }
+    inline MatrixXd cellBoundary3D(const MatrixXd &phi, const BoundaryCondition &BC) { return cellBoundary(phi, BC); }
+    inline MatrixXd cellBoundaryRadial2D(const MatrixXd &phi, const BoundaryCondition &BC) { return cellBoundary(phi, BC); }
+    /** @} */
 
-/** @brief Flux-limiter function type \f$\psi(r)\f$ used by TVD schemes. */
-using FluxLimiter = std::function<double(double)>;
+    /**
+     * @brief Create a cell field with optional BC-based ghost fill.
+     * @param mesh Target grid.
+     * @param cellval Interior values (scalar, matrix, or full padded array). Throws
+     *                `std::invalid_argument` if the size does not match the mesh.
+     * @param BC If non-null, used for `cellBoundary`; else `createBC(mesh)`.
+     */
+    CellVariable createCellVariable(const MeshStructure &mesh,
+                                    const MatrixXd &cellval,
+                                    const BoundaryCondition *BC = nullptr);
+    /** @overload Scalar constant initializer. */
+    CellVariable createCellVariable(const MeshStructure &mesh,
+                                    double cellval,
+                                    const BoundaryCondition *BC = nullptr);
 
-/**
- * @brief Return a flux-limiter functor by name.
- * @param name `SUPERBEE` (default), `MinMod`, `VanLeer`, `VanAlbada1/2`,
- *             `MUSCL`, `Koren`, `QUICK`, `UMIST`, `CHARM`, `HCUS`, `HQUICK`, `Osher`, `Sweby`.
- */
-FluxLimiter fluxLimiter(const std::string& name = "SUPERBEE");
+    /** @brief Uniform face field (velocity or diffusivity) for all faces. */
+    FaceVariable createFaceVariable(const MeshStructure &mesh, double val);
+    /** @brief Uniform cell vector field. */
+    CellVector createCellVector(const MeshStructure &mesh, double x, double y = 0, double z = 0);
 
-/**
- * @brief Harmonic average of cell \(\mathcal{D}\) onto faces.
- *
- * \f[
- * D_f = \frac{D_P D_E(\Delta x_P+\Delta x_E)}{D_E\Delta x_P + D_P\Delta x_E}
- * \f]
- *
- * Used by `diffusionTerm` for variable diffusivity.
- */
-FaceVariable harmonicMean(const CellVariable& phi);
+    /** @brief Flux-limiter function type \f$\psi(r)\f$ used by TVD schemes. */
+    using FluxLimiter = std::function<double(double)>;
 
-/** @brief Arithmetic (cell-size weighted) face average. */
-FaceVariable arithmeticMean(const CellVariable& phi);
+    /**
+     * @brief Return a flux-limiter functor by name.
+     * @param name `SUPERBEE` (default), `MinMod`, `VanLeer`, `VanAlbada1/2`,
+     *             `MUSCL`, `Koren`, `QUICK`, `UMIST`, `CHARM`, `HCUS`, `HQUICK`, `Osher`, `Sweby`.
+     */
+    FluxLimiter fluxLimiter(const std::string &name = "SUPERBEE");
 
-/** @brief Geometric face average (positive fields only). */
-FaceVariable geometricMean(const CellVariable& phi);
+    /**
+     * @brief Harmonic average of cell \(\mathcal{D}\) onto faces.
+     *
+     * \f[
+     * D_f = \frac{D_P D_E(\Delta x_P+\Delta x_E)}{D_E\Delta x_P + D_P\Delta x_E}
+     * \f]
+     *
+     * Used by `diffusionTerm` for variable diffusivity.
+     */
+    FaceVariable harmonicMean(const CellVariable &phi);
 
-/** @brief Linear (distance weighted) face interpolation. */
-FaceVariable linearMean(const CellVariable& phi);
+    /** @brief Arithmetic (cell-size weighted) face average. */
+    FaceVariable arithmeticMean(const CellVariable &phi);
 
-/**
- * @brief Upwind face value of \(\phi\) for convection (uses flow direction in \p u).
- * @see convectionUpwindTerm
- */
-FaceVariable upwindMean(const CellVariable& phi, const FaceVariable& u);
+    /** @brief Geometric face average (positive fields only). */
+    FaceVariable geometricMean(const CellVariable &phi);
 
-/**
- * @brief TVD-limited face reconstruction, consistent with `convectionTvdTerm`.
- * @param limiter `"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, …
- */
-FaceVariable tvdMean(const CellVariable& phi, const FaceVariable& u, const std::string& limiter = "SUPERBEE");
+    /** @brief Linear (distance weighted) face interpolation. */
+    FaceVariable linearMean(const CellVariable &phi);
 
-/** @brief Extract interior cells without ghost layer. */
-MatrixXd interiorValues(const CellVariable& phi);
+    /**
+     * @brief Upwind face value of \(\phi\) for convection (uses flow direction in \p u).
+     * @see convectionUpwindTerm
+     */
+    FaceVariable upwindMean(const CellVariable &phi, const FaceVariable &u);
 
-/** @brief Volume of every cell, with zero-gradient ghosts. See `GridGeometry::volume`. */
-CellVariable cellVolume(const MeshStructure& mesh);
+    /**
+     * @brief TVD-limited face reconstruction, consistent with `convectionTvdTerm`.
+     * @param limiter `"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, …
+     */
+    FaceVariable tvdMean(const CellVariable &phi, const FaceVariable &u, const std::string &limiter = "SUPERBEE");
 
-/** @brief Integral of a cell field over the domain (sum of value times cell volume). */
-double domainInt(const CellVariable& phi);
+    /** @brief Extract interior cells without ghost layer. */
+    MatrixXd interiorValues(const CellVariable &phi);
 
-/** @} */ // cfvtool_fields
+    /** @brief Volume of every cell, with zero-gradient ghosts. See `GridGeometry::volume`. */
+    CellVariable cellVolume(const MeshStructure &mesh);
+
+    /** @brief Integral of a cell field over the domain (sum of value times cell volume). */
+    double domainInt(const CellVariable &phi);
+
+    /** @} */ // cfvtool_fields
 
 } // namespace CFVTool
 

@@ -23,31 +23,32 @@
 
 #include <vector>
 
-namespace CFVTool {
+namespace CFVTool
+{
 
-/**
- * @addtogroup cfvtool_solvers
- * @{
- */
+    /**
+     * @addtogroup cfvtool_solvers
+     * @{
+     */
 
-/**
- * @brief Join matrices into one, given as rows of blocks.
- *
- * A default-constructed `SpMat()` stands for a zero block; its size follows from the other
- * blocks in its row and column. Throws `std::invalid_argument` if the sizes do not fit.
- */
-SpMat blockMatrix(const std::vector<std::vector<SpMat>>& blocks);
+    /**
+     * @brief Join matrices into one, given as rows of blocks.
+     *
+     * A default-constructed `SpMat()` stands for a zero block; its size follows from the other
+     * blocks in its row and column. Throws `std::invalid_argument` if the sizes do not fit.
+     */
+    SpMat blockMatrix(const std::vector<std::vector<SpMat>> &blocks);
 
-/** @brief Join right-hand sides into one vector. */
-VectorXd blockVector(const std::vector<VectorXd>& parts);
+    /** @brief Join right-hand sides into one vector. */
+    VectorXd blockVector(const std::vector<VectorXd> &parts);
 
-/** @brief Split a solution vector into one cell field per unknown. */
-std::vector<CellVariable> splitCells(const MeshStructure& mesh, const VectorXd& x);
+    /** @brief Split a solution vector into one cell field per unknown. */
+    std::vector<CellVariable> splitCells(const MeshStructure &mesh, const VectorXd &x);
 
-/** @brief Solve a block system whose unknowns all live on \p mesh. */
-std::vector<CellVariable> solveBlockPDE(const MeshStructure& mesh, const SpMat& M, const VectorXd& RHS);
+    /** @brief Solve a block system whose unknowns all live on \p mesh. */
+    std::vector<CellVariable> solveBlockPDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS);
 
-/** @} */
+    /** @} */
 
 } // namespace CFVTool
 

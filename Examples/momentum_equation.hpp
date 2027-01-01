@@ -17,38 +17,39 @@ struct MomentumSolution
     CFVTool::CellVariable U_aP, V_aP; // matrix diagonal times cell volume, for RhieChow
 };
 
-namespace detail {
-
-// Solve one component. Under-relaxation: (aP / relax) U = ... + (1 - relax) / relax aP U_old.
-inline CFVTool::CellVariable solveComponent(const CFVTool::SpMat& transport, const CFVTool::MatrixXd& dp,
-                                            const CFVTool::CellVariable&      old,
-                                            const CFVTool::BoundaryCondition& BC, double relax,
-                                            CFVTool::CellVariable& aP)
+namespace detail
 {
-    using namespace CFVTool;
-    const MeshStructure& mesh = old.Domain;
-    const auto           bc   = boundaryCondition(BC);
 
-    SpMat          M        = transport + std::get<0>(bc);
-    const VectorXd diagonal = M.diagonal();
-    const double   extra    = (1.0 - relax) / relax;
-    M += SpMat((extra * diagonal).asDiagonal());
+    // Solve one component. Under-relaxation: (aP / relax) U = ... + (1 - relax) / relax aP U_old.
+    inline CFVTool::CellVariable solveComponent(const CFVTool::SpMat &transport, const CFVTool::MatrixXd &dp,
+                                                const CFVTool::CellVariable &old,
+                                                const CFVTool::BoundaryCondition &BC, double relax,
+                                                CFVTool::CellVariable &aP)
+    {
+        using namespace CFVTool;
+        const MeshStructure &mesh = old.Domain;
+        const auto bc = boundaryCondition(BC);
 
-    const VectorXd rhs = std::get<1>(bc) - constantSourceTerm(createCellVariable(mesh, dp)) +
-                         extra * diagonal.cwiseProduct(old.Value.reshaped());
+        SpMat M = transport + std::get<0>(bc);
+        const VectorXd diagonal = M.diagonal();
+        const double extra = (1.0 - relax) / relax;
+        M += SpMat((extra * diagonal).asDiagonal());
 
-    const CellVariable padded(mesh, diagonal.reshaped(old.Value.rows(), old.Value.cols()));
-    aP = createCellVariable(mesh, interiorValues(padded * cellVolume(mesh)));
-    return solvePDE(mesh, M, rhs);
-}
+        const VectorXd rhs = std::get<1>(bc) - constantSourceTerm(createCellVariable(mesh, dp)) +
+                             extra * diagonal.cwiseProduct(old.Value.reshaped());
+
+        const CellVariable padded(mesh, diagonal.reshaped(old.Value.rows(), old.Value.cols()));
+        aP = createCellVariable(mesh, interiorValues(padded * cellVolume(mesh)));
+        return solvePDE(mesh, M, rhs);
+    }
 
 } // namespace detail
 
-inline MomentumSolution solveMomentum(const CFVTool::CellVariable& U_old, const CFVTool::CellVariable& V_old,
-                                      const CFVTool::BoundaryCondition& U_BC,
-                                      const CFVTool::BoundaryCondition& V_BC,
-                                      const CFVTool::CellVector& gradP, const CFVTool::FaceVariable& mu,
-                                      const CFVTool::FaceVariable& faceVelocity, double rho, double relax)
+inline MomentumSolution solveMomentum(const CFVTool::CellVariable &U_old, const CFVTool::CellVariable &V_old,
+                                      const CFVTool::BoundaryCondition &U_BC,
+                                      const CFVTool::BoundaryCondition &V_BC,
+                                      const CFVTool::CellVector &gradP, const CFVTool::FaceVariable &mu,
+                                      const CFVTool::FaceVariable &faceVelocity, double rho, double relax)
 {
     using namespace CFVTool;
     const SpMat transport = rho * convectionUpwindTerm(faceVelocity) - diffusionTerm(mu);
@@ -60,7 +61,7 @@ inline MomentumSolution solveMomentum(const CFVTool::CellVariable& U_old, const 
 }
 
 // Fixed value on one side of the domain.
-inline void setDirichlet(CFVTool::sBC& side, double value)
+inline void setDirichlet(CFVTool::sBC &side, double value)
 {
     side.A.setZero();
     side.B.setOnes();

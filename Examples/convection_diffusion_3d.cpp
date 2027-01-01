@@ -7,7 +7,7 @@ int main()
 {
     using namespace CFVTool;
     const int Nx = 8, Ny = 8, Nz = 8;
-    auto      m  = createMesh3D(Nx, Ny, Nz, 1.0, 1.0, 1.0);
+    auto m = createMesh3D(Nx, Ny, Nz, 1.0, 1.0, 1.0);
 
     auto BC = createBC(m.MS);
     BC.Left.A.setZero();
@@ -22,9 +22,9 @@ int main()
                    MatrixXd::Zero(Nx, (Ny + 1) * Nz),
                    MatrixXd::Zero(Nx, Ny * (Nz + 1)));
 
-    auto  bc     = boundaryCondition(BC);
+    auto bc = boundaryCondition(BC);
     SpMat Mtotal = convectionUpwindTerm(u) - diffusionTerm(Df) + std::get<0>(bc);
-    auto  c      = solvePDE(m.MS, Mtotal, std::get<1>(bc));
+    auto c = solvePDE(m.MS, Mtotal, std::get<1>(bc));
 
     exportVtu(m.MS, c, "output/convection_diffusion_3d.vtu");
     std::cout << "3D convection-diffusion done\n";

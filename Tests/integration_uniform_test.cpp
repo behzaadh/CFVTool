@@ -3,28 +3,29 @@
 
 using namespace CFVTool;
 
-static void runDiffusionPipeline(const MeshStructure& mesh)
+static void runDiffusionPipeline(const MeshStructure &mesh)
 {
     auto BC = createBC(mesh);
-    if (mesh.Dims[1] <= 1) {
-        BC.Left.B(0, 0)  = 1;
-        BC.Left.C(0, 0)  = 1;
+    if (mesh.Dims[1] <= 1)
+    {
+        BC.Left.B(0, 0) = 1;
+        BC.Left.C(0, 0) = 1;
         BC.Right.B(0, 0) = 1;
         BC.Right.C(0, 0) = 0;
     }
-    auto D  = createCellVariable(mesh, 1.0);
+    auto D = createCellVariable(mesh, 1.0);
     auto Df = harmonicMean(D);
     auto Mdiff = diffusionTerm(Df);
-    auto bc    = boundaryCondition(BC);
-    auto M     = Mdiff + std::get<0>(bc);
-    auto c     = solvePDE(mesh, M, std::get<1>(bc));
+    auto bc = boundaryCondition(BC);
+    auto M = Mdiff + std::get<0>(bc);
+    auto c = solvePDE(mesh, M, std::get<1>(bc));
     EXPECT_GT(c.Value.size(), 0);
 }
 
 TEST(IntegrationTest, UniformMeshesDiffusionSolve)
 {
     const double L = 1.0;
-    const int    N = 5;
+    const int N = 5;
 
     {
         auto m = createMesh1D(N, L);

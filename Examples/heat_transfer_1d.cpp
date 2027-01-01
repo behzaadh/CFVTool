@@ -23,76 +23,85 @@
 
 using namespace CFVTool;
 
-namespace {
-
-// Physical parameters (steel-like solid).
-constexpr double L    = 1.0;     // [m] domain length
-constexpr double kth  = 20.0;    // [W/m/K] thermal conductivity
-constexpr double rho  = 8000.0;  // [kg/m^3]
-constexpr double cp   = 500.0;   // [J/kg/K]
-const double     alfa = kth / (rho * cp);
-constexpr double T0   = 300.0;   // [K] initial temperature
-constexpr double Ts   = 350.0;   // [K] Dirichlet surface temperature
-constexpr double qs   = 1000.0;  // [W/m^2] surface heat flux
-
-double tAnalyticalDirichlet(double x, double t)
+namespace
 {
-    return (T0 - Ts) * std::erf(x / std::sqrt(4.0 * alfa * t)) + Ts;
-}
 
-double tAnalyticalNeumann(double x, double t)
-{
-    const double s = std::sqrt(4.0 * alfa * t);
-    return T0 + qs / kth * std::sqrt(4.0 * alfa * t / M_PI) * std::exp(-x * x / (4.0 * alfa * t))
-           - qs / kth * x * (1.0 - std::erf(x / s));
-}
+    // Physical parameters (steel-like solid).
+    constexpr double L = 1.0;      // [m] domain length
+    constexpr double kth = 20.0;   // [W/m/K] thermal conductivity
+    constexpr double rho = 8000.0; // [kg/m^3]
+    constexpr double cp = 500.0;   // [J/kg/K]
+    const double alfa = kth / (rho * cp);
+    constexpr double T0 = 300.0;  // [K] initial temperature
+    constexpr double Ts = 350.0;  // [K] Dirichlet surface temperature
+    constexpr double qs = 1000.0; // [W/m^2] surface heat flux
 
-double runCase(const std::string& kind)
-{
-    const int    Nx = 20;
-    auto         m  = createMesh1D(Nx, L);
-
-    const double t_sim      = L * L / (20.0 * alfa);
-    const int    time_steps = 50;
-    const double dt         = t_sim / time_steps;
-
-    auto BC = createBC(m.MS); // right boundary stays no-flux Neumann
-    if (kind == "Dirichlet") {
-        BC.Left.A(0, 0) = 0.0; BC.Left.B(0, 0) = 1.0;  BC.Left.C(0, 0) = Ts;
-    } else { // Neumann constant-flux: -k dT/dx = qs
-        BC.Left.A(0, 0) = kth; BC.Left.B(0, 0) = 0.0;  BC.Left.C(0, 0) = -qs;
+    double tAnalyticalDirichlet(double x, double t)
+    {
+        return (T0 - Ts) * std::erf(x / std::sqrt(4.0 * alfa * t)) + Ts;
     }
 
-    auto T = createCellVariable(m.MS, T0, &BC);
-
-    auto alfaFace = harmonicMean(createCellVariable(m.MS, alfa));
-    auto Mdiff    = diffusionTerm(alfaFace);
-    auto bc       = boundaryCondition(BC);
-    const SpMat&    Mbc   = std::get<0>(bc);
-    const VectorXd& RHSbc = std::get<1>(bc);
-
-    for (int n = 0; n < time_steps; ++n) {
-        auto tr = transientTerm(T, dt);
-        SpMat    M   = Mbc + std::get<0>(tr) - Mdiff;
-        VectorXd RHS = RHSbc + std::get<1>(tr);
-        T = solvePDE(m.MS, M, RHS);
+    double tAnalyticalNeumann(double x, double t)
+    {
+        const double s = std::sqrt(4.0 * alfa * t);
+        return T0 + qs / kth * std::sqrt(4.0 * alfa * t / M_PI) * std::exp(-x * x / (4.0 * alfa * t)) - qs / kth * x * (1.0 - std::erf(x / s));
     }
 
-    // Compare interior cell centers against the analytical solution.
-    const VectorXd& xc = m.MS.Cellcenters.X;
-    double          maxErr = 0.0;
-    for (int i = 0; i < Nx; ++i) {
-        const double ana = (kind == "Dirichlet") ? tAnalyticalDirichlet(xc(i), t_sim)
-                                                  : tAnalyticalNeumann(xc(i), t_sim);
-        maxErr = std::max(maxErr, std::abs(T.Value(i + 1, 0) - ana));
+    double runCase(const std::string &kind)
+    {
+        const int Nx = 20;
+        auto m = createMesh1D(Nx, L);
+
+        const double t_sim = L * L / (20.0 * alfa);
+        const int time_steps = 50;
+        const double dt = t_sim / time_steps;
+
+        auto BC = createBC(m.MS); // right boundary stays no-flux Neumann
+        if (kind == "Dirichlet")
+        {
+            BC.Left.A(0, 0) = 0.0;
+            BC.Left.B(0, 0) = 1.0;
+            BC.Left.C(0, 0) = Ts;
+        }
+        else
+        { // Neumann constant-flux: -k dT/dx = qs
+            BC.Left.A(0, 0) = kth;
+            BC.Left.B(0, 0) = 0.0;
+            BC.Left.C(0, 0) = -qs;
+        }
+
+        auto T = createCellVariable(m.MS, T0, &BC);
+
+        auto alfaFace = harmonicMean(createCellVariable(m.MS, alfa));
+        auto Mdiff = diffusionTerm(alfaFace);
+        auto bc = boundaryCondition(BC);
+        const SpMat &Mbc = std::get<0>(bc);
+        const VectorXd &RHSbc = std::get<1>(bc);
+
+        for (int n = 0; n < time_steps; ++n)
+        {
+            auto tr = transientTerm(T, dt);
+            SpMat M = Mbc + std::get<0>(tr) - Mdiff;
+            VectorXd RHS = RHSbc + std::get<1>(tr);
+            T = solvePDE(m.MS, M, RHS);
+        }
+
+        // Compare interior cell centers against the analytical solution.
+        const VectorXd &xc = m.MS.Cellcenters.X;
+        double maxErr = 0.0;
+        for (int i = 0; i < Nx; ++i)
+        {
+            const double ana = (kind == "Dirichlet") ? tAnalyticalDirichlet(xc(i), t_sim)
+                                                     : tAnalyticalNeumann(xc(i), t_sim);
+            maxErr = std::max(maxErr, std::abs(T.Value(i + 1, 0) - ana));
+        }
+
+        std::cout << kind << " case: max|T_num - T_ana| = " << maxErr << " K"
+                  << "  (T_left_num=" << T.Value(1, 0) << ")\n";
+
+        exportVtu(m.MS, T, "output/heat_transfer_1d_" + kind + ".vtu");
+        return maxErr;
     }
-
-    std::cout << kind << " case: max|T_num - T_ana| = " << maxErr << " K"
-              << "  (T_left_num=" << T.Value(1, 0) << ")\n";
-
-    exportVtu(m.MS, T, "output/heat_transfer_1d_" + kind + ".vtu");
-    return maxErr;
-}
 
 } // namespace
 
