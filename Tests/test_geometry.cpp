@@ -383,3 +383,17 @@ TEST(FluxLimiterName, IgnoresCaseAndRejectsUnknownNames)
     EXPECT_THROW(convectionTvdTerm(createFaceVariable(m, 1.0), createCellVariable(m, 1.0), "Superbe"),
                  std::invalid_argument);
 }
+
+TEST(FluxLimiterName, OspreAndSmartFollowTheirFormulas)
+{
+    const auto ospre = fluxLimiter("ospre");
+    EXPECT_DOUBLE_EQ(ospre(0.0), 0.0);
+    EXPECT_DOUBLE_EQ(ospre(1.0), 1.0);
+    EXPECT_DOUBLE_EQ(ospre(2.0), 9.0 / 7.0);
+
+    const auto smart = fluxLimiter("smart");
+    EXPECT_DOUBLE_EQ(smart(-1.0), 0.0);
+    EXPECT_DOUBLE_EQ(smart(0.1), 0.2);  // 2 r
+    EXPECT_DOUBLE_EQ(smart(1.0), 1.0);  // 0.25 + 0.75 r
+    EXPECT_DOUBLE_EQ(smart(10.0), 4.0); // upper bound
+}

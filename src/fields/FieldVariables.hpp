@@ -130,7 +130,8 @@ namespace CFVTool
     /**
      * @brief Return a flux-limiter functor by name.
      * @param name `SUPERBEE` (default), `MinMod`, `VanLeer`, `VanAlbada1/2`,
-     *             `MUSCL`, `Koren`, `QUICK`, `UMIST`, `CHARM`, `HCUS`, `HQUICK`, `Osher`, `Sweby`.
+     *             `MUSCL`, `Koren`, `QUICK`, `UMIST`, `CHARM`, `HCUS`, `HQUICK`, `Osher`, `Sweby`,
+     *             `ospre`, `smart`.
      *             Upper and lower case are the same. Throws `std::invalid_argument` for other names.
      */
     FluxLimiter fluxLimiter(const std::string &name = "SUPERBEE");

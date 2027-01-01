@@ -261,7 +261,11 @@ namespace CFVTool
             {"HCUS", [](double r)
              { return 1.5 * (r + std::fabs(r)) / (r + 2.0); }},
             {"HQUICK", [](double r)
-             { return 2.0 * (r + std::fabs(r)) / (r + 3.0); }}};
+             { return 2.0 * (r + std::fabs(r)) / (r + 3.0); }},
+            {"ospre", [](double r)
+             { return 1.5 * r * (r + 1.0) / (r * (r + 1.0) + 1.0); }},
+            {"smart", [](double r)
+             { return std::max(0.0, std::min(4.0, std::min(0.25 + 0.75 * r, 2.0 * r))); }}};
 
         // Upper and lower case are the same, as in MATLAB.
         const auto lower = [](std::string text)
