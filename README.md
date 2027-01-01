@@ -59,10 +59,10 @@ See [Solvers and End-to-End Pipeline](docs/solvers_and_pipeline.md#choosing-a-so
 
 ## Qt Graphs visualization (optional)
 
-Interactive line plots (1D) and surface maps (2D) use [Qt Graphs](https://doc.qt.io/qt-6/qtgraphs-index.html). Disabled by default.
+Interactive line plots (1D) and 3D surface plots (2D) use [Qt Graphs](https://doc.qt.io/qt-6/qtgraphs-index.html). Disabled by default.
 
 ```bash
-cmake -B build -S . -DCFVTOOL_ENABLE_QT_GRAPHS=ON -DCMAKE_PREFIX_PATH="C:/Qt/6.8.0/msvc2022_64"
+cmake -B build -S . -DCFVTOOL_ENABLE_QT_GRAPHS=ON -DCMAKE_PREFIX_PATH="C:/Qt/6.12.1/msvc2022_64"
 cmake --build build --config Release
 ```
 
@@ -85,8 +85,8 @@ build\Examples\Release\qt_graphs_diffusion_1d.exe   # open interactive window
 | `QtPlotStyle` | Use |
 |---------------|-----|
 | `Auto` | Line plot if 1D, else 3D surface of $\phi(x,y)$ |
-| `Line1D` | Force Qt Graphs `LineSeries` |
-| `Surface2D` | Force `Q3DSurface` height map |
+| `Line1D` | Line plot |
+| `Surface2D` | 3D surface; for a 3D mesh, of its middle layer |
 
 VTK file export (`exportVtu`) works with or without this option.
 
@@ -122,7 +122,7 @@ The original MATLAB implementation lives in `matlab/`. C++ examples in `Examples
 
 | MATLAB folder | Converted to C++ | Notes |
 |---------------|------------------|-------|
-| `Examples/Tutorial/` | Yes | Diffusion (1D/2D/3D), convection-diffusion, TVD, Poisson, wave, radial/spherical, etc. |
+| `Examples/Tutorial/` | Yes | Diffusion (1D/2D/3D), convection-diffusion, TVD, Poisson, wave, radial/spherical, etc. They solve the same problems as the MATLAB scripts; most are checked against an exact solution. |
 | `Examples/Validation/` | Yes | `heat_transfer_1d` runs the Dirichlet and Neumann cases and validates against the analytical `erf` solutions. |
 | `Examples/External/Diffusion1DSpherical` | Yes | `diffusion_1d_spherical_transient` — transient spherical diffusion with a mass-conservation check. |
 | `Examples/External/SteadyLidDrivenCavity` | Yes | `lid_driven_cavity` — SIMPLE with Rhie-Chow interpolation, checked against Ghia et al. at Re = 100. `channel_flow` — the Couette and Poiseuille test cases, checked against the exact profiles. |

@@ -5,6 +5,9 @@
     //
     // CMake, Ninja and MinGW are the ones that ship with Qt. Adjust these paths if Qt is installed
     // elsewhere. MSVC is found by .vscode/msvc.cmd; it needs Visual Studio or its Build Tools.
+    //
+    // The "Qt Graphs" tasks build Release with the interactive plots. They need Qt 6.8 or newer with the
+    // Graphs module, in the kit of the same compiler.
     "windows": {
         "options": {
             "cwd": "${workspaceFolder}",
@@ -130,6 +133,90 @@
             "args": ["ctest", "--test-dir", "build-msvc-debug", "-L", "unit", "--output-on-failure"],
             "dependsOn": "Build (MSVC Debug)",
             "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Configure (MinGW Qt Graphs)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["-S", ".", "-B", "build-mingw-qt", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=g++", "-DCFVTOOL_ENABLE_QT_GRAPHS=ON", "-DCMAKE_PREFIX_PATH=C:/Qt/6.12.1/mingw_64"],
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "Build (MinGW Qt Graphs)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["--build", "build-mingw-qt", "--parallel", "4"],
+            "dependsOn": "Configure (MinGW Qt Graphs)",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Run tests (MinGW Qt Graphs)",
+            "detail": "Build Release with Qt Graphs, then run the Google Test (unit) suite",
+            "type": "shell",
+            "command": "ctest",
+            "args": ["--test-dir", "build-mingw-qt", "-L", "unit", "--output-on-failure"],
+            "dependsOn": "Build (MinGW Qt Graphs)",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Show 2D plot (MinGW Qt Graphs)",
+            "detail": "Build, then open the window of the Qt Graphs 2D example",
+            "type": "process",
+            "command": "${workspaceFolder}/build-mingw-qt/Examples/qt_graphs_diffusion_2d.exe",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PATH": "C:\\Qt\\6.12.1\\mingw_64\\bin;${env:PATH}",
+                    "CFVTOOL_QT_SHOW": "1"
+                }
+            },
+            "dependsOn": "Build (MinGW Qt Graphs)",
+            "problemMatcher": []
+        },
+        {
+            "label": "Configure (MSVC Qt Graphs)",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["cmake", "-S", ".", "-B", "build-msvc-qt", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=cl", "-DCFVTOOL_ENABLE_QT_GRAPHS=ON", "-DCMAKE_PREFIX_PATH=C:/Qt/6.12.1/msvc2022_64"],
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "Build (MSVC Qt Graphs)",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["cmake", "--build", "build-msvc-qt", "--parallel", "4"],
+            "dependsOn": "Configure (MSVC Qt Graphs)",
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Run tests (MSVC Qt Graphs)",
+            "detail": "Build Release with Qt Graphs, then run the Google Test (unit) suite",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["ctest", "--test-dir", "build-msvc-qt", "-L", "unit", "--output-on-failure"],
+            "dependsOn": "Build (MSVC Qt Graphs)",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Show 2D plot (MSVC Qt Graphs)",
+            "detail": "Build, then open the window of the Qt Graphs 2D example",
+            "type": "process",
+            "command": "${workspaceFolder}/build-msvc-qt/Examples/qt_graphs_diffusion_2d.exe",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PATH": "C:\\Qt\\6.12.1\\msvc2022_64\\bin;${env:PATH}",
+                    "CFVTOOL_QT_SHOW": "1"
+                }
+            },
+            "dependsOn": "Build (MSVC Qt Graphs)",
             "problemMatcher": []
         }
     ]

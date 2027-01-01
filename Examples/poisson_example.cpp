@@ -1,13 +1,12 @@
 // MATLAB: matlab/Examples/Tutorial/poisson_example.m
 // Solves the 1D Poisson equation  div(D grad c) = -rho  with a charge source.
-#include <iostream>
-#include "cfvtool.h"
+#include "analytical.hpp"
 
 int main()
 {
     using namespace CFVTool;
     const double L = 20.0;
-    const int Nx = 1000;
+    const int Nx = 10000;
     auto m = createMesh1D(Nx, L);
 
     auto BC = createBC(m.MS); // all-Neumann by default
@@ -35,6 +34,7 @@ int main()
     auto c = solvePDE(m.MS, M, RHS);
 
     exportVtu(m.MS, c, "output/poisson_example.vtu");
-    std::cout << "Poisson example done, c(mid)=" << c.Value(Nx / 2, 0) << std::endl;
-    return 0;
+    // The charges -1 and 1 raise the potential from 0 on the left to 1 on the right.
+    std::cout << "c in the middle: " << c.Value(Nx / 2, 0) << '\n';
+    return check("error of c on the right", std::abs(c.Value(Nx, 0) - 1.0), 1e-6) ? 0 : 1;
 }

@@ -110,7 +110,8 @@ double dt = 0.001;
 auto phi_old = createCellVariable(m.MS, 0.0);
 auto mt = transientTerm(phi_old, dt);
 auto bc = boundaryCondition(BC);
-SpMat Mtotal = diffusionTerm(Dface) + std::get<0>(bc) + std::get<0>(mt);
+// dphi/dt = div(D grad phi)  ->  (M_transient - M_diffusion) phi = b
+SpMat Mtotal = std::get<0>(mt) - diffusionTerm(Dface) + std::get<0>(bc);
 VectorXd b = std::get<1>(bc) + std::get<1>(mt);
 auto phi_new = solvePDE(m.MS, Mtotal, b);
 ```
@@ -119,7 +120,8 @@ auto phi_new = solvePDE(m.MS, Mtotal, b);
 
 ```cpp
 auto u = createFaceVariable(m.MS, 0.5);
-SpMat Mtotal = diffusionTerm(Dface) + convectionTerm(u) + std::get<0>(bc);
+// div(u phi) = div(D grad phi)  ->  (M_convection - M_diffusion) phi = b
+SpMat Mtotal = convectionTerm(u) - diffusionTerm(Dface) + std::get<0>(bc);
 auto phi = solvePDE(m.MS, Mtotal, std::get<1>(bc));
 ```
 
@@ -145,7 +147,7 @@ exportVtu  -->  ParaView
 
 ## Examples
 
-The programs in `Examples/` mirror the examples in `matlab/Examples/`. Each writes its results to `output/`. Run via CTest or directly from `build/Examples/Release/`.
+The programs in `Examples/` mirror the examples in `matlab/Examples/`. Each writes its results to `output/`. Most check their result against an exact solution and return an error code if it is wrong, so CTest notices. Run via CTest or directly from `build/Examples/Release/`.
 
 The two-phase flow programs hold several cases. They take the case and the fraction of the simulated time as arguments, for example `two_phase_implicit heterogeneous 0.1`; the start of each source file lists the cases. Full runs take up to several minutes or more, so CTest runs only the first part. `Examples/two_phase_flow.hpp` has the two solution methods: `impesStep` (implicit pressure, explicit saturation) and `implicitStep` (both equations together with Newton iterations).
 

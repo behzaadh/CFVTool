@@ -1,26 +1,32 @@
-// MATLAB: matlab/Examples/Tutorial/diffusiontutorialExplicit.m
-#include <iostream>
-#include "cfvtool.h"
+// MATLAB: matlab/Examples/Tutorial/diffusiontutorialExplicit_new.m
+//
+// Diffusion with the explicit (forward Euler) method: no linear system is solved. The time step must
+// stay below dx^2 / (2 D), here 0.00125.
+#include "analytical.hpp"
+#include "boundary_helpers.hpp"
 
 int main()
 {
     using namespace CFVTool;
-    auto m = createMesh1D(50, 1.0);
-    auto BC = createBC(m.MS);
-    BC.Left.B(0, 0) = 1;
-    BC.Left.C(0, 0) = 1;
-    BC.Right.B(0, 0) = 1;
-    BC.Right.C(0, 0) = 0;
-    auto phi = createCellVariable(m.MS, 0.0);
+    const double L = 5.0;
+    const double D = 1.0;
     const double dt = 0.001;
-    auto mt = transientTerm(phi, dt);
-    auto Df = harmonicMean(createCellVariable(m.MS, 1.0));
-    auto bc = boundaryCondition(BC);
-    // Backward Euler:  alpha (c - c_old)/dt = div(D grad c)  ->  (M_trans - Mdiff) c = RHS_trans
-    SpMat Mtotal = std::get<0>(mt) - diffusionTerm(Df) + std::get<0>(bc);
-    VectorXd R = std::get<1>(bc) + std::get<1>(mt);
-    auto c = solvePDE(m.MS, Mtotal, R);
+    const int steps = 500;
+    auto m = createMesh1D(100, L);
+    auto BC = createBC(m.MS);
+    setDirichlet(BC.Left, 1.0);
+    setDirichlet(BC.Right, 0.0);
+
+    const auto Dface = createFaceVariable(m.MS, D);
+    auto c = createCellVariable(m.MS, 0.0, &BC);
+    for (int n = 0; n < steps; ++n)
+    {
+        c = solveExplicitPDE(c, dt, divergenceTerm(Dface * gradientTerm(c)), BC);
+    }
     exportVtu(m.MS, c, "output/diffusion_explicit.vtu");
-    std::cout << "Explicit transient step done\n";
-    return 0;
+    return check("t = 0.5, largest error", largestError(c, [&](double x)
+                                                        { return halfSpace(x, D, steps * dt); }),
+                 0.001)
+               ? 0
+               : 1;
 }

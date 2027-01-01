@@ -1,20 +1,37 @@
 // MATLAB: matlab/Examples/Tutorial/diffusiontutorial_dirichlet.m
-#include <iostream>
-#include "cfvtool.h"
+//
+// Diffusion into a layer of 10 micrometer with the same concentration on both sides.
+#include "analytical.hpp"
+#include "boundary_helpers.hpp"
 
 int main()
 {
     using namespace CFVTool;
-    auto m = createMesh1D(30, 1.0);
+    const double L = 10e-6;  // [m]
+    const double D = 1e-13;  // [m^2/s]
+    const double c0 = 0.01;  // concentration on both sides
+    const double dt = 100.0; // [s]
+    const int steps = 6;
+    auto m = createMesh1D(50, L);
     auto BC = createBC(m.MS);
-    BC.Left.B(0, 0) = 1;
-    BC.Left.C(0, 0) = 1;
-    BC.Right.B(0, 0) = 1;
-    BC.Right.C(0, 0) = 0;
-    auto Dface = harmonicMean(createCellVariable(m.MS, 0.5));
-    auto bc = boundaryCondition(BC);
-    auto c = solvePDE(m.MS, diffusionTerm(Dface) + std::get<0>(bc), std::get<1>(bc));
+    setDirichlet(BC.Left, c0);
+    setDirichlet(BC.Right, c0);
+
+    const SpMat Mdiff = diffusionTerm(harmonicMean(createCellVariable(m.MS, D)));
+    const auto [Mbc, RHSbc] = boundaryCondition(BC);
+
+    auto c = createCellVariable(m.MS, 0.0, &BC);
+    for (int n = 0; n < steps; ++n)
+    {
+        const auto [Mt, RHSt] = transientTerm(c, dt);
+        c = solvePDE(m.MS, Mt - Mdiff + Mbc, RHSt + RHSbc);
+    }
     exportVtu(m.MS, c, "output/diffusion_dirichlet.vtu");
-    std::cout << "Dirichlet diffusion done\n";
-    return 0;
+    std::cout << "t = 600 s: c in the middle = " << c.Value(25, 0) << '\n';
+    // The six time steps are large, so the error is a few percent of c0.
+    return check("largest error", largestError(c, [&](double x)
+                                               { return c0 * (1.0 - slab(x, L, D, steps * dt)); }),
+                 0.05 * c0)
+               ? 0
+               : 1;
 }

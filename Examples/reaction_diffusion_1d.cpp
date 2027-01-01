@@ -1,9 +1,7 @@
 // Steady reaction-diffusion:  D c'' - k c = 0  on [0, L]
 // with Dirichlet c(0)=1, c(L)=0. Exercises linearSourceTerm.
 // Analytical: c(x) = sinh(s (L-x)) / sinh(s L),  s = sqrt(k/D).
-#include <cmath>
-#include <iostream>
-#include "cfvtool.h"
+#include "analytical.hpp"
 
 int main()
 {
@@ -30,13 +28,11 @@ int main()
     SpMat M = diffusionTerm(Df) - linearSourceTerm(kfield) + std::get<0>(bc);
     auto c = solvePDE(m.MS, M, std::get<1>(bc));
 
-    // Compare midpoint with analytical solution.
-    const double s = std::sqrt(k / D);
-    const double xmid = m.MS.Cellcenters.X(Nx / 2 - 1);
-    const double cana = std::sinh(s * (L - xmid)) / std::sinh(s * L);
-    std::cout << "Reaction-diffusion 1D: c_num(mid)=" << c.Value(Nx / 2, 0)
-              << " c_ana(mid)=" << cana << std::endl;
-
     exportVtu(m.MS, c, "output/reaction_diffusion_1d.vtu");
-    return 0;
+    const double s = std::sqrt(k / D);
+    return check("largest error", largestError(c, [&](double x)
+                                               { return std::sinh(s * (L - x)) / std::sinh(s * L); }),
+                 0.001)
+               ? 0
+               : 1;
 }

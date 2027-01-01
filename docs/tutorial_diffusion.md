@@ -1,6 +1,6 @@
 # Diffusion tutorial
 
-Step-by-step walkthrough matching `Examples/diffusion_tutorial_1d` and the MATLAB README.
+Step-by-step walkthrough of the first part of `Examples/diffusion_tutorial_1d`. The second part of that program solves the same problem in time, as MATLAB `diffusiontutorial.m` does.
 
 ## Problem
 
@@ -61,9 +61,9 @@ For each interior cell $i=1\ldots N_x$, a tridiagonal row is added — see [Disc
 ## Next steps
 
 - 2D/3D: `createMesh2D`, `diffusion_tutorial_2d` example
-- Transient: add `transientTerm` — `diffusion_explicit` example
-- Variable $D(x)$: `variables_in_space` example
-- Convection: `convection_diffusion_1d` example
+- Transient: add `transientTerm` — second part of `diffusion_tutorial_1d`; without a linear system: `diffusion_explicit`
+- Fields that depend on the position: `variables_in_space` example; variable permeability: `convection_diffusion_2d`
+- Convection: `convection_diffusion_1d` and `convection_diffusion_transient_1d` examples
 - Transient validation vs analytics: `heat_transfer_1d` (erf solution) and `diffusion_1d_spherical_transient` (mass conservation) examples
 
 Full theory: [Finite Volume Fundamentals](fv_fundamentals.md).

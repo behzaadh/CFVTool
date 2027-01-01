@@ -76,7 +76,10 @@ This builds `CFVToolQtGraphs` with `showScalarFieldQt(mesh, field, title)`:
 
 | Mesh | Plot |
 |------|------|
-| 1D | Qt Graphs `LineSeries` ($\phi$ vs $x$) |
-| 2D | One `LineSeries` per row ($\phi$ vs $x$ at each $y$) |
+| 1D | Line: $\phi$ against $x$ |
+| 2D | 3D surface: height and colour show $\phi$. Drag with the right mouse button to turn it, and use the wheel to zoom. |
+| 3D | The same surface for the layer in the middle of the third direction |
+
+On curved meshes the axes are the coordinates of the mesh, for example $r$ and $\theta$. The 3D surface needs a graphics driver; it stays empty with `QT_QPA_PLATFORM=offscreen`.
 
 Header: `visualization/qt/QtGraphsViewer.hpp`. VTK export remains available when Qt is off.

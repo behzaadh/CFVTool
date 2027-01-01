@@ -1,6 +1,5 @@
 // Interactive Qt Graphs check for 1D diffusion (same problem as diffusion_tutorial_1d).
 // CTest: runs headless (no window). Interactive: set CFVTOOL_QT_SHOW=1
-#include <cstdlib>
 #include <iostream>
 #include "cfvtool.h"
 
@@ -32,7 +31,7 @@ int main()
     std::cout << "phi(left)=" << c.Value(1, 0) << " phi(right)=" << c.Value(Nx, 0) << '\n';
 
 #ifdef CFVTOOL_QT_GRAPHS
-    if (std::getenv("CFVTOOL_QT_SHOW"))
+    if (qEnvironmentVariableIsSet("CFVTOOL_QT_SHOW"))
     {
         std::cout << "Opening Qt Graphs window (close to exit)...\n";
         return showScalarFieldQt(m.MS, c, "Diffusion 1D", QtPlotStyle::Line1D);

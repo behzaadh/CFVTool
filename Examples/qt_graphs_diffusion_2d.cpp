@@ -1,7 +1,7 @@
-// Interactive Qt Graphs surface map for 2D diffusion.
+// Interactive Qt Graphs surface plot of 2D diffusion.
 // CTest: headless widget build. Interactive: set CFVTOOL_QT_SHOW=1
-#include <cstdlib>
 #include <iostream>
+#include "boundary_helpers.hpp"
 #include "cfvtool.h"
 
 #ifdef CFVTOOL_QT_GRAPHS
@@ -15,10 +15,11 @@ int main()
 
     auto m = createMesh2D(20, 20, 1.0, 1.0);
     auto BC = createBC(m.MS);
-    BC.Left.B.col(0).setOnes();
-    BC.Left.C.col(0).setOnes();
-    BC.Right.B.col(0).setOnes();
-    BC.Right.C.col(0).setZero();
+    // phi = 1 on the left and 0 on the other three sides
+    setDirichlet(BC.Left, 1.0);
+    setDirichlet(BC.Right, 0.0);
+    setDirichlet(BC.Bottom, 0.0);
+    setDirichlet(BC.Top, 0.0);
 
     auto Dface = harmonicMean(createCellVariable(m.MS, 1.0));
     auto bc = boundaryCondition(BC);
@@ -29,7 +30,7 @@ int main()
     std::cout << "phi min=" << interior.minCoeff() << " max=" << interior.maxCoeff() << '\n';
 
 #ifdef CFVTOOL_QT_GRAPHS
-    if (std::getenv("CFVTOOL_QT_SHOW"))
+    if (qEnvironmentVariableIsSet("CFVTOOL_QT_SHOW"))
     {
         std::cout << "Opening Qt Graphs surface (close to exit)...\n";
         return showScalarFieldQt(m.MS, c, "Diffusion 2D", QtPlotStyle::Surface2D);
