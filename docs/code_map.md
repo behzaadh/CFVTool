@@ -15,6 +15,7 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `solvers/SolvePDE.hpp` | @ref cfvtool_solvers | @ref solvers_and_pipeline |
 | `solvers/BlockSystem.hpp` | @ref cfvtool_solvers | @ref solvers_and_pipeline |
 | `physics/TwoPhaseFlow.hpp` | @ref cfvtool_two_phase | — |
+| `physics/RandomField.hpp` | @ref cfvtool_random_field | — |
 | `visualization/VtuWriter.hpp` | @ref cfvtool_visualization | @ref visualization |
 | `internal/GridIndex.hpp` | — | @ref mesh_and_indexing |
 | `internal/SparseAssembly.hpp` | — | @ref sparse_assembly |
@@ -31,6 +32,7 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `solvers/SolvePDE.cpp` | `solveLinearSystem`, `solvePDE`, `solveExplicitPDE` |
 | `solvers/BlockSystem.cpp` | `blockMatrix`, `blockVector`, `splitCells`, `solveBlockPDE` |
 | `physics/TwoPhaseFlow.cpp` | Corey relative permeability, Brooks-Corey capillary pressure |
+| `physics/RandomField.cpp` | `field2d` random permeability |
 | `visualization/VtuWriter.cpp` | VTK XML streaming writer |
 
 ## Data flow through `src/`
@@ -72,6 +74,7 @@ cfvtool.cpp          MeshStructure  (geometry, metrics)
 | `matlab/Utilities/RhieChow.m` | `discretization/RhieChow.cpp` |
 | `matlab/Utilities/reshapeCell.m`, `[A B; C D]` | `solvers/BlockSystem.cpp` |
 | `matlab/FieldGeology/` (kr, pc) | `physics/TwoPhaseFlow.cpp` |
+| `matlab/FieldGeology/field2d.m` | `physics/RandomField.cpp` |
 | `matlab/Visualization/` | `visualization/VtuWriter.cpp` |
 
 Gold matrices in `Tests/*.mtx` validate numerical agreement with MATLAB.

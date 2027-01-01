@@ -15,6 +15,9 @@
 // would have div(rho c u T), so treat the third case as a demonstration of the solver only.
 // MATLAB calls the left boundary value of cases 2 and 3 a heat flux in W/m^2, but it is
 // imposed as dT/dx in K/m.
+//
+// The time step of 36000 s is the one in Plots_of_phaseChangeEnthalpyMethodExample.m. The main
+// script uses 3500 s, which changes the results slightly and takes about three times as long.
 #include <algorithm>
 #include <cmath>
 #include <iostream>

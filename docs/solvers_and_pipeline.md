@@ -103,7 +103,9 @@ exportVtu  -->  ParaView
 
 ## Examples
 
-The programs in `Examples/` mirror the tutorial, validation and external examples in `matlab/Examples/`. Each writes VTK XML to `output/`. Run via CTest or directly from `build/Examples/Release/`.
+The programs in `Examples/` mirror the examples in `matlab/Examples/`. Each writes its results to `output/`. Run via CTest or directly from `build/Examples/Release/`.
+
+The two-phase flow programs hold several cases. They take the case and the fraction of the simulated time as arguments, for example `two_phase_implicit heterogeneous 0.1`; the start of each source file lists the cases. Full runs take up to several minutes or more, so CTest runs only the first part. `Examples/two_phase_flow.hpp` has the two solution methods: `impesStep` (implicit pressure, explicit saturation) and `implicitStep` (both equations together with Newton iterations).
 
 ## Testing
 
@@ -117,3 +119,4 @@ The programs in `Examples/` mirror the tutorial, validation and external example
 | Field arithmetic, integrals, variable coefficients | `Tests/test_field_operations.cpp` |
 | Block systems, scaling, Rhie-Chow | `Tests/test_coupled_systems.cpp` |
 | Relative permeability, capillary pressure | `Tests/test_two_phase_flow.cpp` |
+| Random permeability | `Tests/test_random_field.cpp` |

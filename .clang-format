@@ -1,0 +1,14 @@
+# The "Visual Studio" style of the VS Code C/C++ extension, which VS Code uses when there is no
+# .clang-format file. Include order is kept as written.
+BasedOnStyle: LLVM
+UseTab: Never
+IndentWidth: 4
+TabWidth: 4
+BreakBeforeBraces: Allman
+AllowShortIfStatementsOnASingleLine: false
+IndentCaseLabels: false
+ColumnLimit: 0
+AccessModifierOffset: -4
+NamespaceIndentation: All
+FixNamespaceComments: false
+SortIncludes: false

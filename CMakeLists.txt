@@ -22,6 +22,7 @@ set(CFVTool_SOURCES
     src/solvers/SolvePDE.cpp
     src/solvers/BlockSystem.cpp
     src/physics/TwoPhaseFlow.cpp
+    src/physics/RandomField.cpp
     src/visualization/VtuWriter.cpp
 )
 

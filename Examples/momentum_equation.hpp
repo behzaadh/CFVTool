@@ -9,6 +9,7 @@
 #ifndef CFVTOOL_EXAMPLES_MOMENTUM_EQUATION_H
 #define CFVTOOL_EXAMPLES_MOMENTUM_EQUATION_H
 
+#include "boundary_helpers.hpp"
 #include "cfvtool.h"
 
 struct MomentumSolution
@@ -58,14 +59,6 @@ inline MomentumSolution solveMomentum(const CFVTool::CellVariable &U_old, const 
     s.U = detail::solveComponent(transport, gradP.Xvalue, U_old, U_BC, relax, s.U_aP);
     s.V = detail::solveComponent(transport, gradP.Yvalue, V_old, V_BC, relax, s.V_aP);
     return s;
-}
-
-// Fixed value on one side of the domain.
-inline void setDirichlet(CFVTool::sBC &side, double value)
-{
-    side.A.setZero();
-    side.B.setOnes();
-    side.C.setConstant(value);
 }
 
 #endif

@@ -81,7 +81,11 @@ Testing/
 output/
 *.vtu
 matlab/
-3rdParty/
+
+# Dependencies
+/3rdParty/*
+!/3rdParty/eigen-5.0.0.zip
+!/3rdParty/googletest-1.14.0.zip
 
 # Shared VS Code tasks (keep tracked)
 !.vscode/

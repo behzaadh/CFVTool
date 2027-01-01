@@ -294,6 +294,7 @@ namespace CFVTool
 #include "solvers/SolvePDE.hpp"
 #include "solvers/BlockSystem.hpp"
 #include "physics/TwoPhaseFlow.hpp"
+#include "physics/RandomField.hpp"
 #include "visualization/VtuWriter.hpp"
 
 #endif // CFVTOOL_H

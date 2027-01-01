@@ -28,6 +28,7 @@ cfvtool_add_test(TestGeometry test_geometry.cpp)
 cfvtool_add_test(TestFieldOperations test_field_operations.cpp)
 cfvtool_add_test(TestCoupledSystems test_coupled_systems.cpp)
 cfvtool_add_test(TestTwoPhaseFlow test_two_phase_flow.cpp)
+cfvtool_add_test(TestRandomField test_random_field.cpp)
 cfvtool_add_test(TestVtuWriter test_vtu_writer.cpp)
 cfvtool_add_test(TestIntegration integration_uniform_test.cpp)
 

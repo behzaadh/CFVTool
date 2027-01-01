@@ -105,6 +105,11 @@ The original MATLAB implementation lives in `matlab/`. C++ examples in `Examples
 | `Examples/External/SteadyLidDrivenCavity` | Yes | `lid_driven_cavity` — SIMPLE with Rhie-Chow interpolation, checked against Ghia et al. at Re = 100. `channel_flow` — the Couette and Poiseuille test cases, checked against the exact profiles. |
 | `Examples/External/PhaseChangeEnthalpyMethod` | Yes | `phase_change_enthalpy` — all three cases; the Stefan problem is checked against the exact interface position. |
 | `Examples/External/InjectionHClCoreFloodProblem` | Yes | `acidizing_core_flood` — wormhole growth up to breakthrough. |
-| `Examples/Advanced/` (Buckley-Leverett) | No | Not converted yet. Field arithmetic, `funceval`, block assembly, relative permeability and capillary pressure are available. |
+| `Examples/Advanced/BL*coupled*`, `BL_capillary`, `BL_cap_imb` | Yes | `two_phase_implicit` — eight waterflood and capillary cases; the 1D case is checked against the exact Buckley-Leverett solution. |
+| `Examples/Advanced/*impes*`, `BL_cyl_imbibe*` | Yes | `two_phase_impes` — six cases, each compared with the implicit method. |
+| `Examples/Advanced/BL2Dcoupled_frac*` | Yes | `fractured_reservoir` — two waterfloods and a single-phase injection. |
+| `Examples/Advanced/BL1Dcoupled_lowsal` | Yes | `low_salinity_1d` — waterflood with a wettability-changing ion. |
+| `Examples/Advanced/pc_chalk`, `pc_sw_data` | Yes | `capillary_pressure_fit` — interpolation and fits of measured capillary pressure. |
+| `Examples/Advanced/coupled_domains` | Yes | `coupled_domains` — includes a working version of the coupled solution. |
 
-The main library features used by the unconverted examples are in place (see `docs/fields.md` and `docs/solvers_and_pipeline.md`). Still missing is the random permeability generator `field2d`.
+The comments at the top of the sources in `Examples/` say where they differ from the MATLAB scripts. The fluid property functions in `matlab/PhysicalProperties/` are not converted; no example uses them.
