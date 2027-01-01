@@ -259,9 +259,9 @@ namespace CFVTool
             {"CHARM", [](double r)
              { return (r > 0.0) ? r * (3.0 * r + 1.0) / ((r + 1.0) * (r + 1.0)) : 0.0; }},
             {"HCUS", [](double r)
-             { return 1.5 * (r + std::fabs(r)) / (r + 2.0); }},
+             { return (r > 0.0) ? 3.0 * r / (r + 2.0) : 0.0; }},
             {"HQUICK", [](double r)
-             { return 2.0 * (r + std::fabs(r)) / (r + 3.0); }},
+             { return (r > 0.0) ? 4.0 * r / (r + 3.0) : 0.0; }},
             {"ospre", [](double r)
              { return 1.5 * r * (r + 1.0) / (r * (r + 1.0) + 1.0); }},
             {"smart", [](double r)

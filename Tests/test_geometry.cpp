@@ -397,3 +397,24 @@ TEST(FluxLimiterName, OspreAndSmartFollowTheirFormulas)
     EXPECT_DOUBLE_EQ(smart(1.0), 1.0);  // 0.25 + 0.75 r
     EXPECT_DOUBLE_EQ(smart(10.0), 4.0); // upper bound
 }
+
+// HCUS and HQUICK have a denominator that is zero at r = -2 and r = -3.
+TEST(FluxLimiter, HcusAndHquickAreZeroForNegativeRatios)
+{
+    for (const char *name : {"HCUS", "HQUICK"})
+    {
+        SCOPED_TRACE(name);
+        const auto psi = fluxLimiter(name);
+        for (double r : {-4.0, -3.0, -2.0, -1.0, 0.0})
+        {
+            EXPECT_EQ(psi(r), 0.0) << "r = " << r;
+        }
+        EXPECT_DOUBLE_EQ(psi(1.0), 1.0);
+    }
+
+    // The cell values 0, 2, 1 give the ratio -2, and 0, 3, 2 give -3.
+    const auto m = createMesh1D(3, 3.0).MS;
+    const auto u = createFaceVariable(m, 1.0);
+    EXPECT_TRUE(convectionTvdRHS(u, createCellVariable(m, Eigen::Vector3d(0, 2, 1)), "HCUS").allFinite());
+    EXPECT_TRUE(convectionTvdRHS(u, createCellVariable(m, Eigen::Vector3d(0, 3, 2)), "HQUICK").allFinite());
+}
