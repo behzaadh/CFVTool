@@ -16,6 +16,8 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `solvers/BlockSystem.hpp` | @ref cfvtool_solvers | @ref solvers_and_pipeline |
 | `physics/TwoPhaseFlow.hpp` | @ref cfvtool_two_phase | — |
 | `physics/RandomField.hpp` | @ref cfvtool_random_field | — |
+| `physics/SteamTables.hpp` | @ref cfvtool_steam_tables | — |
+| `physics/FluidProperties.hpp` | @ref cfvtool_fluid_properties | — |
 | `visualization/VtuWriter.hpp` | @ref cfvtool_visualization | @ref visualization |
 | `internal/GridIndex.hpp` | — | @ref mesh_and_indexing |
 | `internal/SparseAssembly.hpp` | — | @ref sparse_assembly |
@@ -33,6 +35,8 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `solvers/BlockSystem.cpp` | `blockMatrix`, `blockVector`, `splitCells`, `solveBlockPDE` |
 | `physics/TwoPhaseFlow.cpp` | Corey relative permeability, Brooks-Corey capillary pressure |
 | `physics/RandomField.cpp` | `field2d` random permeability |
+| `physics/SteamTables.cpp` | IAPWS-IF97 water and steam; coefficients in `internal/IF97Coefficients.hpp` |
+| `physics/FluidProperties.cpp` | CO2, CO2-brine and nitrogen |
 | `visualization/VtuWriter.cpp` | VTK XML streaming writer |
 
 ## Data flow through `src/`
@@ -75,6 +79,8 @@ cfvtool.cpp          MeshStructure  (geometry, metrics)
 | `matlab/Utilities/reshapeCell.m`, `[A B; C D]` | `solvers/BlockSystem.cpp` |
 | `matlab/FieldGeology/` (kr, pc) | `physics/TwoPhaseFlow.cpp` |
 | `matlab/FieldGeology/field2d.m` | `physics/RandomField.cpp` |
+| `matlab/PhysicalProperties/IAPWS_IF97.m` | `physics/SteamTables.cpp` |
+| `matlab/PhysicalProperties/` (other files) | `physics/FluidProperties.cpp` |
 | `matlab/Visualization/` | `visualization/VtuWriter.cpp` |
 
 Gold matrices in `Tests/*.mtx` validate numerical agreement with MATLAB.

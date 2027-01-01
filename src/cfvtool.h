@@ -295,6 +295,8 @@ namespace CFVTool
 #include "solvers/BlockSystem.hpp"
 #include "physics/TwoPhaseFlow.hpp"
 #include "physics/RandomField.hpp"
+#include "physics/SteamTables.hpp"
+#include "physics/FluidProperties.hpp"
 #include "visualization/VtuWriter.hpp"
 
 #endif // CFVTOOL_H

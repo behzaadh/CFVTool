@@ -23,6 +23,8 @@ set(CFVTool_SOURCES
     src/solvers/BlockSystem.cpp
     src/physics/TwoPhaseFlow.cpp
     src/physics/RandomField.cpp
+    src/physics/SteamTables.cpp
+    src/physics/FluidProperties.cpp
     src/visualization/VtuWriter.cpp
 )
 

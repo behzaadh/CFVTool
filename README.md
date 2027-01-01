@@ -112,4 +112,20 @@ The original MATLAB implementation lives in `matlab/`. C++ examples in `Examples
 | `Examples/Advanced/pc_chalk`, `pc_sw_data` | Yes | `capillary_pressure_fit` — interpolation and fits of measured capillary pressure. |
 | `Examples/Advanced/coupled_domains` | Yes | `coupled_domains` — includes a working version of the coupled solution. |
 
-The comments at the top of the sources in `Examples/` say where they differ from the MATLAB scripts. The fluid property functions in `matlab/PhysicalProperties/` are not converted; no example uses them.
+The comments at the top of the sources in `Examples/` say where they differ from the MATLAB scripts.
+
+### Fluid properties
+
+The functions of `matlab/PhysicalProperties/` are part of the library. They take single numbers; use `celleval` to apply them to fields.
+
+| Header | Content | Units |
+|--------|---------|-------|
+| `physics/SteamTables.hpp` | Water and steam (IAPWS-IF97): volume, enthalpy, heat capacity, viscosity, conductivity, saturation line and derivatives | MPa, K, kJ/kg |
+| `physics/FluidProperties.hpp` | CO2 density and enthalpy, CO2 solubility, density and viscosity of water and brine with CO2, nitrogen density and viscosity | Pa, K, J/mol |
+
+```cpp
+CellVariable rho_gas = 0.04401 * celleval(CO2GasDensity, T, p);               // kg/m^3
+CellVariable mu_water = celleval(IF97::mu_pT, 1e-6 * p, T);                   // Pa.s
+```
+
+A few results differ from MATLAB because of errors there (nitrogen and brine density, some derivatives of the steam tables, liquid CO2). The headers list them. The steam tables are translated from [IAPWS_IF97](https://github.com/mikofski/IAPWS_IF97) by Mark Mikofski under the BSD licence, which is reproduced in `src/physics/SteamTables.cpp`.
