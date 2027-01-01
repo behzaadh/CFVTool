@@ -8,7 +8,7 @@ if(DOXYGEN_FOUND)
         COMMAND ${CMAKE_COMMAND}
             "-DINPUT=${PROJECT_SOURCE_DIR}/docs"
             "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/docs"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/DoxygenMath.cmake"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/DoxygenPages.cmake"
         COMMAND ${DOXYGEN_EXECUTABLE} "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile"
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
         COMMENT "Generating API documentation with Doxygen"

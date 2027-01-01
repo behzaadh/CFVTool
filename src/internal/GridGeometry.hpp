@@ -10,21 +10,21 @@
  * \qquad a_f = \frac{A_f}{V_P}
  * \f]
  *
- * and a face gradient is \((\phi_{hi}-\phi_{lo})/(h\,\Delta)\), where \(h\) converts a
- * coordinate step to a length (\(r\) for \(\theta\), \(r\sin\theta\) for \(\phi\)).
- * `GridGeometry` supplies \(a_{lo}\), \(a_{hi}\), \(h\) and the storage indices, so an
+ * and a face gradient is \f$(\phi_{hi}-\phi_{lo})/(h\,\Delta)\f$, where \f$h\f$ converts a
+ * coordinate step to a length (\f$r\f$ for \f$\theta\f$, \f$r\sin\theta\f$ for \f$\phi\f$).
+ * `GridGeometry` supplies \f$a_{lo}\f$, \f$a_{hi}\f$, \f$h\f$ and the storage indices, so an
  * operator is written once instead of once per geometry.
  *
  * | Geometry | axis 0 | axis 1 | axis 2 |
  * |----------|--------|--------|--------|
- * | Cartesian | \(x\) | \(y\) | \(z\) |
- * | Cylindrical 1D/2D | \(r\) | \(z\) | |
- * | Radial 2D | \(r\) | \(\theta\) | |
- * | Cylindrical 3D | \(r\) | \(\theta\) | \(z\) |
- * | Spherical 1D/3D | \(r\) | \(\theta\) (polar) | \(\phi\) |
+ * | Cartesian | \f$x\f$ | \f$y\f$ | \f$z\f$ |
+ * | Cylindrical 1D/2D | \f$r\f$ | \f$z\f$ | |
+ * | Radial 2D | \f$r\f$ | \f$\theta\f$ | |
+ * | Cylindrical 3D | \f$r\f$ | \f$\theta\f$ | \f$z\f$ |
+ * | Spherical 1D/3D | \f$r\f$ | \f$\theta\f$ (polar) | \f$\phi\f$ |
  *
- * Cell indices passed to these functions are zero-based interior indices; \(-1\) and
- * \(N\) address the ghost layer.
+ * Cell indices passed to these functions are zero-based interior indices; \f$-1\f$ and
+ * \f$N\f$ address the ghost layer.
  */
 
 #ifndef CFVTOOL_GRID_GEOMETRY_H

@@ -1,4 +1,4 @@
-# Visualization with VTK XML {#visualization}
+# Visualization with VTK XML
 
 CFVTool writes **VTK XML `.vtu` files** without linking the VTK library. Implementation: `visualization/VtuWriter.cpp`. Every mesh is written as an `UnstructuredGrid` of hexahedra; curved coordinate systems are mapped to physical $(x,y,z)$ points so the annulus / cylinder / sphere renders with its true shape.
 

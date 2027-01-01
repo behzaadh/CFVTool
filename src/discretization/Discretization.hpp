@@ -3,7 +3,7 @@
  * @brief Finite-volume discretization of diffusion, convection, transient, and source terms.
  *
  * @details
- * Each function returns a sparse matrix \(\mathbf{M}\) such that \(\mathbf{M}\boldsymbol{\phi}\)
+ * Each function returns a sparse matrix \f$\mathbf{M}\f$ such that \f$\mathbf{M}\boldsymbol{\phi}\f$
  * approximates the spatial operator applied to the field (sources may return RHS vectors).
  *
  * Stencil derivations: @ref discretization_operators.
@@ -32,13 +32,13 @@ namespace CFVTool
      */
 
     /**
-     * @brief Diffusion \(\nabla\cdot(D\nabla\phi)\) on any mesh geometry.
+     * @brief Diffusion \f$\nabla\cdot(D\nabla\phi)\f$ on any mesh geometry.
      * @param D Face diffusivity, e.g. from `harmonicMean`.
      */
     SpMat diffusionTerm(const FaceVariable &D);
 
     /**
-     * @brief Central-difference convection \(\nabla\cdot(\mathbf{u}\phi)\) on any mesh geometry.
+     * @brief Central-difference convection \f$\nabla\cdot(\mathbf{u}\phi)\f$ on any mesh geometry.
      * @param u Face velocity components (`Xvalue`, `Yvalue`, `Zvalue`).
      */
     SpMat convectionTerm(const FaceVariable &u);
@@ -47,10 +47,10 @@ namespace CFVTool
     SpMat convectionUpwindTerm(const FaceVariable &u);
 
     /**
-     * @brief TVD limited convection: upwind matrix \(M\) plus explicit correction RHS.
+     * @brief TVD limited convection: upwind matrix \f$M\f$ plus explicit correction RHS.
      * @param u Face velocity.
      * @param phi Current field (for limiter ratios).
-     * @param limiter Limiter name (`"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, �).
+     * @param limiter Limiter name (`"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, …).
      * @return `(M, RHS)` where the higher-order correction lives in `RHS`. When \p phi has
      *         converged, `M*phi - RHS` equals the divergence of `u * tvdMean(phi, u, limiter)`.
      */
@@ -87,10 +87,10 @@ namespace CFVTool
     /** @} */
 
     /**
-     * @brief Implicit Euler transient term \(\alpha(\phi^{n+1}-\phi^n)/\Delta t\).
+     * @brief Implicit Euler transient term \f$\alpha(\phi^{n+1}-\phi^n)/\Delta t\f$.
      * @param phi_old Previous time level.
-     * @param dt Time step \(\Delta t\).
-     * @param alfa Transient coefficient \(\alpha\) (default 1).
+     * @param dt Time step \f$\Delta t\f$.
+     * @param alfa Transient coefficient \f$\alpha\f$ (default 1).
      * @return `(M_trans, b_trans)` — add to system matrix and RHS.
      */
     std::tuple<SpMat, VectorXd> transientTerm(const CellVariable &phi_old, double dt, double alfa = 1.0);
@@ -98,23 +98,23 @@ namespace CFVTool
     std::tuple<SpMat, VectorXd> transientTerm(const CellVariable &phi_old, double dt, const CellVariable &alfa);
 
     /**
-     * @brief Linear source \(k\phi\) — diagonal matrix from coefficient field \p k.
+     * @brief Linear source \f$k\phi\f$ — diagonal matrix from coefficient field \p k.
      * Works for 1D/2D/3D using interior cell values of \p k.
      */
     SpMat linearSourceTerm(const CellVariable &k);
 
-    /** @brief Linear source \(\beta\phi\) — constant coefficient over the mesh. */
+    /** @brief Linear source \f$\beta\phi\f$ — constant coefficient over the mesh. */
     SpMat linearSourceTerm(const MeshStructure &mesh, double beta);
 
     /**
-     * @brief Constant source \(\gamma\) — uniform dense RHS vector over the mesh.
+     * @brief Constant source \f$\gamma\f$ — uniform dense RHS vector over the mesh.
      */
     VectorXd constantSourceTerm(const MeshStructure &mesh, double gamma);
 
     /** @brief Constant (explicit) source RHS from a cell field \p phi. */
     VectorXd constantSourceTerm(const CellVariable &phi);
 
-    /** @brief Face gradient \(\nabla\phi\) using ghost values (calculus). */
+    /** @brief Face gradient \f$\nabla\phi\f$ using ghost values (calculus). */
     FaceVariable gradientTerm(const CellVariable &phi);
 
     /**
@@ -125,11 +125,11 @@ namespace CFVTool
      */
     CellVector gradientCellTerm(const CellVariable &phi);
 
-    /** @brief Divergence of a face flux \(\nabla\cdot\mathbf{F}\) as an RHS vector (calculus). */
+    /** @brief Divergence of a face flux \f$\nabla\cdot\mathbf{F}\f$ as an RHS vector (calculus). */
     VectorXd divergenceTerm(const FaceVariable &F);
 
     /**
-     * @brief Time derivative term as a cell field \((\phi-\phi_{old})/\Delta t\).
+     * @brief Time derivative term as a cell field \f$(\phi-\phi_{old})/\Delta t\f$.
      */
     CellVariable ddtTerm(const CellVariable &phi, const CellVariable &phi_old, double dt,
                          const BoundaryCondition &BC);

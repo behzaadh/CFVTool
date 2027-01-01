@@ -1,4 +1,4 @@
-# Finite Volume Fundamentals {#fv_fundamentals}
+# Finite Volume Fundamentals
 
 This chapter explains the mathematical ideas behind CFVTool. Every function in `src/` implements one step of the pipeline described here.
 
@@ -60,7 +60,7 @@ VectorXd b = std::get<1>(boundaryCondition(BC)) + ...;
 auto phi = solvePDE(mesh, Mtotal, b);
 ```
 
-See @ref discretization_operators for stencil formulas and @ref solvers_and_pipeline for the linear solve.
+See [Discretization Operators](discretization_operators.md) for stencil formulas and [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) for the linear solve.
 
 ## Steady vs transient
 
@@ -88,13 +88,13 @@ For variable diffusivity, cell values are harmonically averaged to faces (`harmo
 
 ## Curvilinear geometries
 
-The same integral balance holds in cylindrical, spherical, and polar coordinates; only face areas and volumes change. The `MeshStructure::Dimension` tag selects the metric factors in `internal::GridGeometry`, which all operators share. See @ref mesh_types.
+The same integral balance holds in cylindrical, spherical, and polar coordinates; only face areas and volumes change. The `MeshStructure::Dimension` tag selects the metric factors in `internal::GridGeometry`, which all operators share. See [Mesh geometry tags](mesh_types.md).
 
 ## Reading order
 
-1. @ref mesh_and_indexing — grid layout and linear indexing
-2. @ref fields — `CellVariable` / `FaceVariable`
-3. @ref boundary_conditions — Robin form and ghost cells
-4. @ref discretization_operators — per-term discretization
-5. @ref solvers_and_pipeline — `solvePDE` workflow
-6. @ref tutorial_diffusion — minimal working example
+1. [Mesh and Indexing](mesh_and_indexing.md) — grid layout and linear indexing
+2. [Field Variables and Averaging](fields.md) — `CellVariable` / `FaceVariable`
+3. [Boundary Conditions](boundary_conditions.md) — Robin form and ghost cells
+4. [Discretization Operators](discretization_operators.md) — per-term discretization
+5. [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) — `solvePDE` workflow
+6. [Diffusion tutorial](tutorial_diffusion.md) — minimal working example

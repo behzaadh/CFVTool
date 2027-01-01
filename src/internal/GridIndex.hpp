@@ -3,7 +3,7 @@
  * @brief Linear index formulas for structured ghost-cell grids.
  *
  * @details
- * Maps multi-dimensional cell indices \((i,j,k)\) to the row/column index
+ * Maps multi-dimensional cell indices \f$(i,j,k)\f$ to the row/column index
  * used in `Eigen::SparseMatrix` assembly. Must match `CellVariable::Value`
  * storage order (column-major slices).
  *
@@ -23,10 +23,10 @@ namespace CFVTool
         using Eigen::Index;
 
         /**
-         * @brief 2D linear index \(G(i,j) = i + j\,(N_x+2)\).
-         * @param i Column index \(0\ldots N_x+1\).
-         * @param j Row index \(0\ldots N_y+1\).
-         * @param nx Interior cell count \(N_x\).
+         * @brief 2D linear index \f$G(i,j) = i + j\,(N_x+2)\f$.
+         * @param i Column index \f$0\ldots N_x+1\f$.
+         * @param j Row index \f$0\ldots N_y+1\f$.
+         * @param nx Interior cell count \f$N_x\f$.
          */
         inline Index lin2D(Index i, Index j, Index nx)
         {
@@ -34,7 +34,7 @@ namespace CFVTool
         }
 
         /**
-         * @brief 3D linear index \(G(i,j,k) = i + j(N_x+2) + k(N_x+2)(N_y+2)\).
+         * @brief 3D linear index \f$G(i,j,k) = i + j(N_x+2) + k(N_x+2)(N_y+2)\f$.
          */
         inline Index lin3D(Index i, Index j, Index k, Index nx, Index ny)
         {

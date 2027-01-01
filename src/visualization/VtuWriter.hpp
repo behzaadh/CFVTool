@@ -7,7 +7,7 @@
  * @ref CFVTool_global.h. Each cell becomes a hexahedron of an
  * `UnstructuredGrid`, the grid type that the `.vtu` extension stands for. The
  * curved coordinate systems (`eRadial_2D`, `eCylindrical_3D`, `eSpherical_3D`)
- * are mapped to physical \((x,y,z)\) node coordinates so the annulus / cylinder /
+ * are mapped to physical \f$(x,y,z)\f$ node coordinates so the annulus / cylinder /
  * sphere is rendered with its true shape.
  *
  * ASCII (the default) and binary (base64, `header_type="UInt64"`) encodings are

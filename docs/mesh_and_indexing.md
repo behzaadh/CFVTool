@@ -1,12 +1,12 @@
-# Mesh and Indexing {#mesh_and_indexing}
+# Mesh and Indexing
 
-CFVTool uses **structured** meshes: tensor-product grids in Cartesian or curvilinear coordinates. All geometry is stored in `MeshStructure` (see @ref mesh).
+CFVTool uses **structured** meshes: tensor-product grids in Cartesian or curvilinear coordinates. All geometry is stored in `MeshStructure` (see [cfvtool_mesh](../src/cfvtool.h)).
 
 ## MeshStructure contents
 
 | Member | Meaning |
 |--------|---------|
-| `Dimension` | Geometry tag (`eCartesian_2D`, …) — see @ref mesh_types |
+| `Dimension` | Geometry tag (`eCartesian_2D`, …) — see [Mesh geometry tags](mesh_types.md) |
 | `Dims` | `(Nx, Ny, Nz)` interior cell counts |
 | `Cellsize` | Width of each cell **including ghost layer** |
 | `Cellcenters` | Physical coordinates of cell centers |
@@ -72,4 +72,4 @@ Each constructor fills `MS` (`MeshStructure`) inside a `createMesh*` wrapper str
 
 ## Visualization grid
 
-`VtuWriter::writeGrid` exports `Facecenters` as VTK node coordinates: every mesh becomes an `UnstructuredGrid` with one hexahedron per cell, and radial, cylindrical-3D and spherical-3D meshes are mapped to physical points. ASCII and binary encodings are both supported. See @ref visualization.
+`VtuWriter::writeGrid` exports `Facecenters` as VTK node coordinates: every mesh becomes an `UnstructuredGrid` with one hexahedron per cell, and radial, cylindrical-3D and spherical-3D meshes are mapped to physical points. ASCII and binary encodings are both supported. See [Visualization with VTK XML](visualization.md).

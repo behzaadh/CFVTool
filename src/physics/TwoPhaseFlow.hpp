@@ -15,8 +15,8 @@
  *
  * | Symbol | Argument |
  * |--------|----------|
- * | \(S_w\) water saturation | `sw` |
- * | \(S_{wc}\) connate water, \(S_{or}\) residual oil | `swc`, `sor` |
+ * | \f$S_w\f$ water saturation | `sw` |
+ * | \f$S_{wc}\f$ connate water, \f$S_{or}\f$ residual oil | `swc`, `sor` |
  * | end-point relative permeabilities | `krw0`, `kro0` |
  * | Corey exponents | `nw`, `no` |
  * | capillary entry pressure [Pa] | `pce` |

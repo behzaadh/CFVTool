@@ -1,6 +1,6 @@
-# Field Variables and Averaging {#fields}
+# Field Variables and Averaging
 
-Fields carry both **values** and a pointer to the mesh (`Domain`). See `FieldVariables.hpp` and @ref cfvtool_fields.
+Fields carry both **values** and a pointer to the mesh (`Domain`). See `FieldVariables.hpp` and [cfvtool_fields](../src/fields/FieldVariables.hpp).
 
 ## CellVariable
 

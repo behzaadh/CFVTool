@@ -21,7 +21,7 @@ namespace CFVTool
      *
      * - `Auto` — line plot for 1D, 3D surface for 2D/3D slices
      * - `Line1D` — force Qt Graphs line series (1D meshes only)
-     * - `Surface2D` — 2D field map: one `LineSeries` per mesh row (\(\phi\) vs \(x\))
+     * - `Surface2D` — 2D field map: one `LineSeries` per mesh row (\f$\phi\f$ vs \f$x\f$)
      */
     enum class QtPlotStyle
     {

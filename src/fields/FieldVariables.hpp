@@ -26,7 +26,7 @@ namespace CFVTool
 
     /**
      * @defgroup cfvtool_fields Field variables
-     * @brief Storage for \(\phi\) at cells and \(D, u\) at faces.
+     * @brief Storage for \f$\phi\f$ at cells and \f$D, u\f$ at faces.
      * @{
      */
 
@@ -34,9 +34,9 @@ namespace CFVTool
      * @brief Scalar field stored at cell centers (including ghost layer).
      *
      * `Value` layout:
-     * - 1D: \((N_x+2)\times 1\)
-     * - 2D: \((N_x+2)\times(N_y+2)\)
-     * - 3D: flattened \((N_x+2)(N_y+2)(N_z+2)\times 1\)
+     * - 1D: \f$(N_x+2)\times 1\f$
+     * - 2D: \f$(N_x+2)\times(N_y+2)\f$
+     * - 3D: flattened \f$(N_x+2)(N_y+2)(N_z+2)\times 1\f$
      */
     struct CellVariable
     {
@@ -44,7 +44,7 @@ namespace CFVTool
         CellVariable(const MeshStructure &domain, const MatrixXd &value);
 
         MeshStructure Domain;
-        MatrixXd Value; ///< \(\phi_P\) at each cell index
+        MatrixXd Value; ///< \f$\phi_P\f$ at each cell index
     };
 
     /**
@@ -52,9 +52,9 @@ namespace CFVTool
      *
      * | Member | Staggering (2D) | Flux direction |
      * |--------|-----------------|----------------|
-     * | `Xvalue` | \((N_x+1)\times N_y\) (2D) or \((N_x+1)\times N_y N_z\) (3D) | \(x\) (east/west) |
-     * | `Yvalue` | \(N_x\times(N_y+1)\) (2D) or \(N_x\times(N_y+1)N_z\) (3D) | \(y\) (north/south) |
-     * | `Zvalue` | 3D: \(N_x\times N_y(N_z+1)\) | \(z\) |
+     * | `Xvalue` | \f$(N_x+1)\times N_y\f$ (2D) or \f$(N_x+1)\times N_y N_z\f$ (3D) | \f$x\f$ (east/west) |
+     * | `Yvalue` | \f$N_x\times(N_y+1)\f$ (2D) or \f$N_x\times(N_y+1)N_z\f$ (3D) | \f$y\f$ (north/south) |
+     * | `Zvalue` | 3D: \f$N_x\times N_y(N_z+1)\f$ | \f$z\f$ |
      */
     struct FaceVariable
     {
@@ -70,7 +70,7 @@ namespace CFVTool
         MatrixXd Zvalue;
     };
 
-    /** @brief Vector field \f$(\phi_x,\phi_y,\phi_z)\) at cell centers. */
+    /** @brief Vector field \f$(\phi_x,\phi_y,\phi_z)\f$ at cell centers. */
     struct CellVector
     {
         CellVector() = default;
@@ -89,7 +89,7 @@ namespace CFVTool
      * @brief Pad interior values with ghost cells that satisfy the boundary conditions.
      *
      * Each ghost value solves the same relation that `boundaryCondition` assembles, e.g. at the
-     * left boundary \(A(\phi_1-\phi_0)/\Delta x + B(\phi_0+\phi_1)/2 = C\). For angular directions
+     * left boundary \f$A(\phi_1-\phi_0)/\Delta x + B(\phi_0+\phi_1)/2 = C\f$. For angular directions
      * the cell width is an arc length. Periodic boundaries copy the opposite interior cell.
      * Works for every geometry; corner and edge ghosts are zero because no operator reads them.
      */
@@ -135,7 +135,7 @@ namespace CFVTool
     FluxLimiter fluxLimiter(const std::string &name = "SUPERBEE");
 
     /**
-     * @brief Harmonic average of cell \(\mathcal{D}\) onto faces.
+     * @brief Harmonic average of cell \f$\mathcal{D}\f$ onto faces.
      *
      * \f[
      * D_f = \frac{D_P D_E(\Delta x_P+\Delta x_E)}{D_E\Delta x_P + D_P\Delta x_E}
@@ -155,7 +155,7 @@ namespace CFVTool
     FaceVariable linearMean(const CellVariable &phi);
 
     /**
-     * @brief Upwind face value of \(\phi\) for convection (uses flow direction in \p u).
+     * @brief Upwind face value of \f$\phi\f$ for convection (uses flow direction in \p u).
      * @see convectionUpwindTerm
      */
     FaceVariable upwindMean(const CellVariable &phi, const FaceVariable &u);

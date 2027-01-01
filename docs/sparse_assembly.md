@@ -1,4 +1,4 @@
-# Sparse Matrix Assembly {#sparse_assembly}
+# Sparse Matrix Assembly
 
 CFVTool builds every operator as an `Eigen::SparseMatrix<double>` (`SpMat`). Internal helpers live in `src/internal/SparseAssembly.hpp`.
 

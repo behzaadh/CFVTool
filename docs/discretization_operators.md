@@ -1,4 +1,4 @@
-# Discretization Operators {#discretization_operators}
+# Discretization Operators
 
 Each function in `discretization/Discretization.cpp` builds a sparse matrix from a finite-volume stencil. All matrices have dimension $(N_{\mathrm{tot}}\times N_{\mathrm{tot}})$ where $N_{\mathrm{tot}}=\prod (N_d+2)$ over active dimensions.
 
@@ -140,7 +140,7 @@ TVD reconstruction relies on a flux limiter $\psi(r)$ chosen via `fluxLimiter("S
 
 ## Assembly pattern
 
-All operators use `internal::addTriplet` + `fromTriplets` (see @ref sparse_assembly). **Never** use `coeffRef` in loops over large grids.
+All operators use `internal::addTriplet` + `fromTriplets` (see [Sparse Matrix Assembly](sparse_assembly.md)). **Never** use `coeffRef` in loops over large grids.
 
 ## Geometry factors
 

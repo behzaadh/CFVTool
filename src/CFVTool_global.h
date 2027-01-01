@@ -27,23 +27,23 @@ namespace CFVTool
      * @{
      */
 
-    /** @brief 1D Cartesian line mesh (\(x\)). */
+    /** @brief 1D Cartesian line mesh (\f$x\f$). */
     constexpr double eCartesian_1D = 1.0;
-    /** @brief 1D axisymmetric cylindrical coordinate (\(r\)). */
+    /** @brief 1D axisymmetric cylindrical coordinate (\f$r\f$). */
     constexpr double eCylindrical_1D = 1.5;
-    /** @brief 1D spherical radial coordinate (\(r\)). */
+    /** @brief 1D spherical radial coordinate (\f$r\f$). */
     constexpr double eSpherical_1D = 1.8;
-    /** @brief 2D Cartesian plane (\(x,y\)). */
+    /** @brief 2D Cartesian plane (\f$x,y\f$). */
     constexpr double eCartesian_2D = 2.0;
-    /** @brief 2D axisymmetric \((r,z)\). */
+    /** @brief 2D axisymmetric \f$(r,z)\f$. */
     constexpr double eCylindrical_2D = 2.5;
-    /** @brief 2D polar \((r,\theta)\). */
+    /** @brief 2D polar \f$(r,\theta)\f$. */
     constexpr double eRadial_2D = 2.8;
-    /** @brief 3D Cartesian box (\(x,y,z\)). */
+    /** @brief 3D Cartesian box (\f$x,y,z\f$). */
     constexpr double eCartesian_3D = 3.0;
-    /** @brief 3D cylindrical \((r,\theta,z)\). */
+    /** @brief 3D cylindrical \f$(r,\theta,z)\f$. */
     constexpr double eCylindrical_3D = 3.2;
-    /** @brief 3D spherical \((r,\theta,\phi)\). */
+    /** @brief 3D spherical \f$(r,\theta,\phi)\f$. */
     constexpr double eSpherical_3D = 3.5;
 
     /**

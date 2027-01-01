@@ -1,6 +1,6 @@
 /**
  * @file SolvePDE.cpp
- * @brief Solution of \(\mathbf{M}\boldsymbol{\phi}=\mathbf{b}\) and explicit Euler stepping.
+ * @brief Solution of \f$\mathbf{M}\boldsymbol{\phi}=\mathbf{b}\f$ and explicit Euler stepping.
  *
  * @details
  * Systems are solved with `SparseLU`. Small singular ones fall back to dense QR.

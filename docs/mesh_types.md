@@ -1,6 +1,6 @@
-# Mesh geometry tags {#mesh_types}
+# Mesh geometry tags
 
-`MeshStructure::Dimension` selects discretization and BC dispatchers. Constants are defined in `CFVTool_global.h` (@ref cfvtool_core).
+`MeshStructure::Dimension` selects discretization and BC dispatchers. Constants are defined in `CFVTool_global.h` ([cfvtool_core](../src/CFVTool_global.h)).
 
 | Constant | Value | Geometry | Typical use |
 |----------|-------|----------|-------------|
@@ -20,7 +20,7 @@ Functions such as `diffusionTerm`, `convectionTerm`, `boundaryCondition`, and `c
 
 ## Creating meshes
 
-Each row has a matching `createMesh*` constructor — see @ref mesh_and_indexing.
+Each row has a matching `createMesh*` constructor — see [Mesh and Indexing](mesh_and_indexing.md).
 
 **Note:** `createMeshCylindrical1D` must use `eCylindrical_1D` (1.5), not the spherical tag (1.8).
 

@@ -1,4 +1,4 @@
-# Solvers and End-to-End Pipeline {#solvers_and_pipeline}
+# Solvers and End-to-End Pipeline
 
 ## Linear system
 

@@ -1,4 +1,4 @@
-# Diffusion tutorial {#tutorial_diffusion}
+# Diffusion tutorial
 
 Step-by-step walkthrough matching `Examples/diffusion_tutorial_1d` and the MATLAB README.
 
@@ -52,11 +52,11 @@ auto phi = solvePDE(m.MS, Mtotal, std::get<1>(bc));
 exportVtu(m.MS, phi, "output/diffusion_tutorial_1d.vtu");
 ```
 
-Open in ParaView (@ref visualization).
+Open in ParaView ([Visualization with VTK XML](visualization.md)).
 
 ## What happens inside `diffusionTerm` (1D)
 
-For each interior cell $i=1\ldots N_x$, a tridiagonal row is added — see @ref discretization_operators. Ghost cells couple through the same stencil; `boundaryCondition1D` overwrites ghost rows to enforce Dirichlet data.
+For each interior cell $i=1\ldots N_x$, a tridiagonal row is added — see [Discretization Operators](discretization_operators.md). Ghost cells couple through the same stencil; `boundaryCondition1D` overwrites ghost rows to enforce Dirichlet data.
 
 ## Next steps
 
@@ -66,4 +66,4 @@ For each interior cell $i=1\ldots N_x$, a tridiagonal row is added — see @ref 
 - Convection: `convection_diffusion_1d` example
 - Transient validation vs analytics: `heat_transfer_1d` (erf solution) and `diffusion_1d_spherical_transient` (mass conservation) examples
 
-Full theory: @ref fv_fundamentals.
+Full theory: [Finite Volume Fundamentals](fv_fundamentals.md).

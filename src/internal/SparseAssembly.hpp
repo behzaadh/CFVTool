@@ -4,7 +4,7 @@
  *
  * @details
  * All FV operators batch `(row, col, value)` triplets then call `setFromTriplets`
- * once. This is \(O(N)\) in memory and time for structured stencils.
+ * once. This is \f$O(N)\f$ in memory and time for structured stencils.
  *
  * Guide: @ref sparse_assembly.
  */

@@ -48,7 +48,7 @@ namespace CFVTool
      * @defgroup cfvtool_mesh Mesh generation
      * @brief Structured mesh metrics: cell sizes, centers, face locations.
      *
-     * A mesh stores \(N_x\times N_y\times N_z\) **interior** cells plus one ghost
+     * A mesh stores \f$N_x\times N_y\times N_z\f$ **interior** cells plus one ghost
      * layer on each side. See @ref mesh_and_indexing.
      * @{
      */
@@ -56,7 +56,7 @@ namespace CFVTool
     /**
      * @brief Cell widths along each coordinate direction (includes ghost cells).
      *
-     * For 1D, `X` has length \(N_x+2\); `Y` and `Z` are placeholders.
+     * For 1D, `X` has length \f$N_x+2\f$; `Y` and `Z` are placeholders.
      */
     struct CellSize
     {
@@ -64,12 +64,12 @@ namespace CFVTool
 
         CellSize(unsigned int xCell, unsigned int yCell, unsigned int zCell);
 
-        VectorXd X; ///< \(\Delta x\) per column index
-        VectorXd Y; ///< \(\Delta y\) per row index
-        VectorXd Z; ///< \(\Delta z\) per layer index
+        VectorXd X; ///< \f$\Delta x\f$ per column index
+        VectorXd Y; ///< \f$\Delta y\f$ per row index
+        VectorXd Z; ///< \f$\Delta z\f$ per layer index
     };
 
-    /** @brief Physical coordinates of cell centers \(x_P, y_P, z_P\). */
+    /** @brief Physical coordinates of cell centers \f$x_P, y_P, z_P\f$. */
     struct CellCenters
     {
         CellCenters() {}
@@ -134,7 +134,7 @@ namespace CFVTool
     };
 
     /**
-     * @brief Uniform or face-list 1D Cartesian mesh on \([0,L_x]\).
+     * @brief Uniform or face-list 1D Cartesian mesh on \f$[0,L_x]\f$.
      * @param Nx Number of interior cells.
      * @param Lx Domain length.
      */
@@ -145,7 +145,7 @@ namespace CFVTool
     };
 
     /**
-     * @brief 2D Cartesian mesh on \([0,L_x]\times[0,L_y]\).
+     * @brief 2D Cartesian mesh on \f$[0,L_x]\times[0,L_y]\f$.
      */
     struct createMesh2D : createMesh
     {
@@ -161,21 +161,21 @@ namespace CFVTool
         createMesh3D(VectorXd &xFaceCenters, VectorXd &yFaceCenters, VectorXd &zFaceCenters);
     };
 
-    /** @brief 1D mesh in cylindrical radius \(r\) (`eCylindrical_1D`). */
+    /** @brief 1D mesh in cylindrical radius \f$r\f$ (`eCylindrical_1D`). */
     struct createMeshCylindrical1D : createMesh
     {
         createMeshCylindrical1D(unsigned int Nr, double Lr);
         createMeshCylindrical1D(VectorXd &rFacelocation);
     };
 
-    /** @brief 2D axisymmetric \((r,z)\) mesh (`eCylindrical_2D`). */
+    /** @brief 2D axisymmetric \f$(r,z)\f$ mesh (`eCylindrical_2D`). */
     struct createMeshCylindrical2D : createMesh
     {
         createMeshCylindrical2D(unsigned int Nr, unsigned int Ny, double Lr, double Ly);
         createMeshCylindrical2D(VectorXd &rFacelocation, VectorXd &yFacelocation);
     };
 
-    /** @brief 3D cylindrical \((r,\theta,z)\) mesh (`eCylindrical_3D`). */
+    /** @brief 3D cylindrical \f$(r,\theta,z)\f$ mesh (`eCylindrical_3D`). */
     struct createMeshCylindrical3D : createMesh
     {
         createMeshCylindrical3D(unsigned int Nr, unsigned int Ntetta, unsigned int Nz,
@@ -191,7 +191,7 @@ namespace CFVTool
         createMeshSpherical1D(VectorXd &rFacelocation);
     };
 
-    /** @brief 2D polar \((r,\theta)\) mesh (`eRadial_2D`). */
+    /** @brief 2D polar \f$(r,\theta)\f$ mesh (`eRadial_2D`). */
     struct createMeshRadial2D : createMesh
     {
         createMeshRadial2D(unsigned int Nr, unsigned int Ntetta, double Lr, double Ltetta);

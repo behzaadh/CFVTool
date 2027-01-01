@@ -1,4 +1,4 @@
-# Source code map {#code_map}
+# Source code map
 
 This page ties each file under `src/` to the finite-volume concepts in the book chapters.
 
@@ -6,21 +6,21 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 
 | File | Doxygen group | Chapter |
 |------|---------------|---------|
-| `CFVTool_global.h` | @ref cfvtool_core | @ref mesh_types |
-| `cfvtool.h` | @ref cfvtool_mesh, @ref cfvtool_boundary | @ref mesh_and_indexing, @ref boundary_conditions |
-| `fields/FieldVariables.hpp` | @ref cfvtool_fields | @ref fields |
-| `fields/FieldOperations.hpp` | @ref cfvtool_field_operations | @ref fields |
-| `discretization/Discretization.hpp` | @ref cfvtool_discretization | @ref discretization_operators |
-| `discretization/RhieChow.hpp` | @ref cfvtool_discretization | @ref discretization_operators |
-| `solvers/SolvePDE.hpp` | @ref cfvtool_solvers | @ref solvers_and_pipeline |
-| `solvers/BlockSystem.hpp` | @ref cfvtool_solvers | @ref solvers_and_pipeline |
-| `physics/TwoPhaseFlow.hpp` | @ref cfvtool_two_phase | — |
-| `physics/RandomField.hpp` | @ref cfvtool_random_field | — |
-| `physics/SteamTables.hpp` (optional) | @ref cfvtool_steam_tables | — |
-| `physics/FluidProperties.hpp` (optional) | @ref cfvtool_fluid_properties | — |
-| `visualization/VtuWriter.hpp` | @ref cfvtool_visualization | @ref visualization |
-| `internal/GridIndex.hpp` | — | @ref mesh_and_indexing |
-| `internal/SparseAssembly.hpp` | — | @ref sparse_assembly |
+| `CFVTool_global.h` | [cfvtool_core](../src/CFVTool_global.h) | [Mesh geometry tags](mesh_types.md) |
+| `cfvtool.h` | [cfvtool_mesh](../src/cfvtool.h), [cfvtool_boundary](../src/cfvtool.h) | [Mesh and Indexing](mesh_and_indexing.md), [Boundary Conditions](boundary_conditions.md) |
+| `fields/FieldVariables.hpp` | [cfvtool_fields](../src/fields/FieldVariables.hpp) | [Field Variables and Averaging](fields.md) |
+| `fields/FieldOperations.hpp` | [cfvtool_field_operations](../src/fields/FieldOperations.hpp) | [Field Variables and Averaging](fields.md) |
+| `discretization/Discretization.hpp` | [cfvtool_discretization](../src/discretization/Discretization.hpp) | [Discretization Operators](discretization_operators.md) |
+| `discretization/RhieChow.hpp` | [cfvtool_discretization](../src/discretization/Discretization.hpp) | [Discretization Operators](discretization_operators.md) |
+| `solvers/SolvePDE.hpp` | [cfvtool_solvers](../src/solvers/SolvePDE.hpp) | [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) |
+| `solvers/BlockSystem.hpp` | [cfvtool_solvers](../src/solvers/SolvePDE.hpp) | [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) |
+| `physics/TwoPhaseFlow.hpp` | [cfvtool_two_phase](../src/physics/TwoPhaseFlow.hpp) | — |
+| `physics/RandomField.hpp` | [cfvtool_random_field](../src/physics/RandomField.hpp) | — |
+| `physics/SteamTables.hpp` (optional) | [cfvtool_steam_tables](../src/physics/SteamTables.hpp) | — |
+| `physics/FluidProperties.hpp` (optional) | [cfvtool_fluid_properties](../src/physics/FluidProperties.hpp) | — |
+| `visualization/VtuWriter.hpp` | [cfvtool_visualization](../src/visualization/VtuWriter.hpp) | [Visualization with VTK XML](visualization.md) |
+| `internal/GridIndex.hpp` | — | [Mesh and Indexing](mesh_and_indexing.md) |
+| `internal/SparseAssembly.hpp` | — | [Sparse Matrix Assembly](sparse_assembly.md) |
 
 ## Implementation files
 
@@ -62,7 +62,7 @@ cfvtool.cpp          MeshStructure  (geometry, metrics)
 1. **Ghost cells** — One layer around the domain; same size as interior stencil width.
 2. **Face staggering** — `FaceVariable` holds $D_f$, $u_f$; `CellVariable` holds $\phi_P$.
 3. **Additive assembly** — Operators are sparse matrices summed with Eigen `operator+`.
-4. **Triplet build** — No per-coefficient `coeffRef` in loops (@ref sparse_assembly).
+4. **Triplet build** — No per-coefficient `coeffRef` in loops ([Sparse Matrix Assembly](sparse_assembly.md)).
 5. **Geometry dispatch** — `Dimension` constant selects metric factors in diffusion/BC.
 
 ## MATLAB correspondence

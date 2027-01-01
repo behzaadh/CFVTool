@@ -1,10 +1,10 @@
 /**
  * @file BoundaryCondition.cpp
- * @brief Assembly of \(\mathbf{M}_{bc}\) and \(\mathbf{b}_{bc}\) from Robin BC data.
+ * @brief Assembly of \f$\mathbf{M}_{bc}\f$ and \f$\mathbf{b}_{bc}\f$ from Robin BC data.
  *
  * @details
  * For each boundary ghost cell, adds stencil rows enforcing
- * \(A\,\partial\phi/\partial n + B\,\phi = C\). Corner cells in 2D/3D receive
+ * \f$A\,\partial\phi/\partial n + B\,\phi = C\f$. Corner cells in 2D/3D receive
  * combined coefficients. Uses `lin2D` / `lin3D` and @ref sparse_assembly.
  *
  * Theory: @ref boundary_conditions.

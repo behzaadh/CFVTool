@@ -1,4 +1,4 @@
-# CFVTool — Finite Volume Method in C++ {#mainpage}
+# CFVTool — Finite Volume Method in C++
 
 **CFVTool** is a structured-grid finite-volume library for convection–diffusion transport PDEs. It is a C++17 port of the MATLAB FVTool toolbox, using Eigen for sparse linear algebra.
 
@@ -30,37 +30,37 @@ $$
 
 ### Part I — Theory and concepts
 
-1. @ref fv_fundamentals — control volumes, conservation, semi-discrete form
-2. @ref mesh_and_indexing — `MeshStructure`, ghost cells, $G(i,j)$ indexing
-3. @ref mesh_types — geometry dimension tags (`eCartesian_2D`, …)
-4. @ref fields — `CellVariable`, `FaceVariable`, harmonic mean
-5. @ref boundary_conditions — Robin form $A\partial_n\phi + B\phi = C$
+1. [Finite Volume Fundamentals](fv_fundamentals.md) — control volumes, conservation, semi-discrete form
+2. [Mesh and Indexing](mesh_and_indexing.md) — `MeshStructure`, ghost cells, $G(i,j)$ indexing
+3. [Mesh geometry tags](mesh_types.md) — geometry dimension tags (`eCartesian_2D`, …)
+4. [Field Variables and Averaging](fields.md) — `CellVariable`, `FaceVariable`, harmonic mean
+5. [Boundary Conditions](boundary_conditions.md) — Robin form $A\partial_n\phi + B\phi = C$
 
 ### Part II — Discretization and solution
 
-6. @ref discretization_operators — stencil formulas for each term
-7. @ref sparse_assembly — triplet pattern used in all `src/` modules
-8. @ref solvers_and_pipeline — end-to-end workflow and examples
+6. [Discretization Operators](discretization_operators.md) — stencil formulas for each term
+7. [Sparse Matrix Assembly](sparse_assembly.md) — triplet pattern used in all `src/` modules
+8. [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) — end-to-end workflow and examples
 
 ### Part III — Practice
 
-9. @ref tutorial_diffusion — minimal 1D diffusion walkthrough
-10. @ref visualization — VTK XML output and ParaView
+9. [Diffusion tutorial](tutorial_diffusion.md) — minimal 1D diffusion walkthrough
+10. [Visualization with VTK XML](visualization.md) — VTK XML output and ParaView
 
 ### Part IV — Source code map
 
 | Directory | Role | Doxygen group |
 |-----------|------|---------------|
-| `src/cfvtool.h`, `cfvtool.cpp` | Mesh + BC API | @ref cfvtool_mesh, @ref cfvtool_boundary |
-| `src/CFVTool_global.h` | Dimension constants | @ref cfvtool_core |
-| `src/fields/` | Field variables | @ref cfvtool_fields |
-| `src/boundary/` | BC matrix assembly | @ref cfvtool_boundary |
-| `src/discretization/` | PDE operators | @ref cfvtool_discretization |
-| `src/solvers/` | Linear solve | @ref cfvtool_solvers |
-| `src/visualization/` | VTU writer | @ref cfvtool_visualization |
+| `src/cfvtool.h`, `cfvtool.cpp` | Mesh + BC API | [cfvtool_mesh](../src/cfvtool.h), [cfvtool_boundary](../src/cfvtool.h) |
+| `src/CFVTool_global.h` | Dimension constants | [cfvtool_core](../src/CFVTool_global.h) |
+| `src/fields/` | Field variables | [cfvtool_fields](../src/fields/FieldVariables.hpp) |
+| `src/boundary/` | BC matrix assembly | [cfvtool_boundary](../src/cfvtool.h) |
+| `src/discretization/` | PDE operators | [cfvtool_discretization](../src/discretization/Discretization.hpp) |
+| `src/solvers/` | Linear solve | [cfvtool_solvers](../src/solvers/SolvePDE.hpp) |
+| `src/visualization/` | VTU writer | [cfvtool_visualization](../src/visualization/VtuWriter.hpp) |
 | `src/internal/` | Indexing + triplets | (internal helpers) |
 
-See also @ref code_map for file-to-concept mapping.
+See also [Source code map](code_map.md) for file-to-concept mapping.
 
 ---
 

@@ -4,7 +4,7 @@
  *
  * @details
  * `cellBoundary` solves the Robin relation for ghost values.
- * `harmonicMean` implements flux-continuous \(D_f\) at material interfaces.
+ * `harmonicMean` implements flux-continuous \f$D_f\f$ at material interfaces.
  *
  * Chapter: @ref fields.
  */

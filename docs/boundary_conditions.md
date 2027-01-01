@@ -1,6 +1,6 @@
-# Boundary Conditions {#boundary_conditions}
+# Boundary Conditions
 
-Boundary conditions close the stencil at domain edges. CFVTool uses a **unified Robin form** on every boundary face. Implementation: `boundary/BoundaryCondition.cpp`, API in `cfvtool.h` (@ref cfvtool_boundary).
+Boundary conditions close the stencil at domain edges. CFVTool uses a **unified Robin form** on every boundary face. Implementation: `boundary/BoundaryCondition.cpp`, API in `cfvtool.h` ([cfvtool_boundary](../src/cfvtool.h)).
 
 ## Robin form
 
