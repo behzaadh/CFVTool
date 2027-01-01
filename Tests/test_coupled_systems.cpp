@@ -120,6 +120,79 @@ TEST(Solver, FailuresAreReported)
     EXPECT_THROW(splitCells(m, VectorXd::Ones(603)), std::invalid_argument);
 }
 
+/** Options for the iterative solver. */
+static SolverOptions iterative(Preconditioner preconditioner)
+{
+    SolverOptions options;
+    options.solver = LinearSolver::Iterative;
+    options.preconditioner = preconditioner;
+    return options;
+}
+
+TEST(IterativeSolver, AgreesWithTheDirectSolverOnEveryGeometry)
+{
+    for (const auto &c : allMeshes())
+    {
+        auto BC = createBC(c.mesh);
+        setDirichlet(BC.Left, 1.0);
+        const auto bc = boundaryCondition(BC);
+        const SpMat M = convectionUpwindTerm(scrambledFaces(c.mesh, -0.2, 0.2)) -
+                        diffusionTerm(scrambledFaces(c.mesh, 0.5, 2.0)) + std::get<0>(bc);
+        const VectorXd b = std::get<1>(bc) + constantSourceTerm(c.mesh, 1.0);
+        const auto direct = solvePDE(c.mesh, M, b);
+        for (auto preconditioner : {Preconditioner::ILUT, Preconditioner::Diagonal})
+        {
+            SCOPED_TRACE(c.name + (preconditioner == Preconditioner::ILUT ? " ILUT" : " diagonal"));
+            EXPECT_LT(maxError(flat(solvePDE(c.mesh, M, b, iterative(preconditioner))), flat(direct)), 1e-7);
+        }
+    }
+}
+
+// More than 20000 matrix entries, so that Eigen uses several threads if OpenMP is enabled.
+TEST(IterativeSolver, AgreesWithTheDirectSolverOnALargeBlockSystem)
+{
+    const auto m = createMesh2D(60, 50, 1.0, 1.0).MS;
+    auto BC = createBC(m);
+    setDirichlet(BC.Left, 1.0);
+    const auto bc = boundaryCondition(BC);
+    // The coefficients differ by 15 orders of magnitude, as with pressure and saturation.
+    const SpMat M1 = 1e-15 * SpMat(std::get<0>(bc) - diffusionTerm(createFaceVariable(m, 1.0)));
+    const SpMat M2 = std::get<0>(bc) - diffusionTerm(createFaceVariable(m, 1.0)) + linearSourceTerm(m, 1.0);
+    const SpMat M = blockMatrix({{M1, SpMat()}, {linearSourceTerm(m, -1.0), M2}});
+    const VectorXd b = blockVector({1e-15 * std::get<1>(bc), std::get<1>(bc)});
+    EXPECT_GT(M.nonZeros(), 20000);
+
+    const auto direct = solveBlockPDE(m, M, b);
+    for (auto preconditioner : {Preconditioner::ILUT, Preconditioner::Diagonal})
+    {
+        const auto x = solveBlockPDE(m, M, b, iterative(preconditioner));
+        EXPECT_LT(maxError(flat(x[0]), flat(direct[0])), 1e-6);
+        EXPECT_LT(maxError(flat(x[1]), flat(direct[1])), 1e-6);
+    }
+}
+
+TEST(IterativeSolver, FailuresAreReported)
+{
+    const auto m = createMesh2D(20, 20, 1.0, 1.0).MS;
+    auto BC = createBC(m);
+    setDirichlet(BC.Left, 1.0);
+    const auto bc = boundaryCondition(BC);
+    const SpMat M = std::get<0>(bc) - diffusionTerm(createFaceVariable(m, 1.0));
+
+    for (auto preconditioner : {Preconditioner::ILUT, Preconditioner::Diagonal})
+    {
+        auto options = iterative(preconditioner);
+        EXPECT_EQ(solveLinearSystem(M, VectorXd::Zero(M.rows()), options).cwiseAbs().maxCoeff(), 0.0);
+
+        // Closed domain with a net source: there is no steady solution.
+        const SpMat closed = std::get<0>(boundaryCondition(createBC(m))) - diffusionTerm(createFaceVariable(m, 1.0));
+        EXPECT_THROW(solveLinearSystem(closed, constantSourceTerm(m, 1.0), options), std::runtime_error);
+
+        options.maxIterations = 1;
+        EXPECT_THROW(solveLinearSystem(M, std::get<1>(bc), options), std::runtime_error);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Rhie-Chow interpolation
 // ---------------------------------------------------------------------------

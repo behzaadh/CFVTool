@@ -4,7 +4,8 @@
  *
  * @details
  * After discretization the discrete problem is \f$\mathbf{M}\boldsymbol{\phi}=\mathbf{b}\f$.
- * `solvePDE` factorizes \f$\mathbf{M}\f$ and returns the solution as a `CellVariable`.
+ * `solvePDE` solves it and returns the solution as a `CellVariable`. `SolverOptions` chooses
+ * between a direct and an iterative method.
  *
  * Workflow: @ref solvers_and_pipeline.
  */
@@ -13,6 +14,7 @@
 #define CFVTOOL_SOLVERS_H
 
 #include "fields/FieldVariables.hpp"
+#include "solvers/SolverOptions.hpp"
 
 namespace CFVTool
 {
@@ -29,24 +31,31 @@ namespace CFVTool
      * Rows and columns are scaled first, so equations with very different units (pressure and
      * saturation, or permeabilities near \f$10^{-15}\f$) can be solved together.
      * Throws `std::runtime_error` if the matrix has NaN entries or an empty row, if the sparse
-     * factorization finds it singular, or if the solution is not finite.
+     * factorization finds it singular, if the iterative solver does not reach the tolerance, or if
+     * the solution is not finite.
      *
-     * **Algorithm:** `Eigen::SparseLU`. A singular system with fewer than 500 rows is solved with
-     * dense orthogonal decomposition instead, which gives a least-squares solution.
+     * **Direct:** `Eigen::SparseLU`, or the multi-threaded MKL PARDISO if the library is built with
+     * `CFVTOOL_ENABLE_MKL`. A singular system with fewer than 500 rows is solved with dense
+     * orthogonal decomposition instead, which gives a least-squares solution.
+     *
+     * **Iterative:** `Eigen::BiCGSTAB`. Its matrix products use several threads if the library is
+     * built with `CFVTOOL_ENABLE_OPENMP`.
      */
-    VectorXd solveLinearSystem(const SpMat &M, const VectorXd &RHS);
+    VectorXd solveLinearSystem(const SpMat &M, const VectorXd &RHS, const SolverOptions &options = {});
 
     /**
-     * @brief Solve the sparse (or small dense) linear FV system.
+     * @brief Solve the sparse linear FV system.
      *
      * @param mesh Grid used to reshape the solution vector.
      * @param M Total system matrix (diffusion + convection + BC + transient + …).
      * @param RHS Right-hand side \f$\mathbf{b}\f$.
+     * @param options Direct (default) or iterative solver.
      * @return `CellVariable` with ghost cells included in `Value`.
      *
      * Uses `solveLinearSystem`. For coupled equations use `solveBlockPDE`.
      */
-    CellVariable solvePDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS);
+    CellVariable solvePDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS,
+                          const SolverOptions &options = {});
 
     /**
      * @brief Explicit Euler update \f$\boldsymbol{\phi}^{n+1} = \boldsymbol{\phi}^{n} + \Delta t\,\mathbf{RHS}\f$.

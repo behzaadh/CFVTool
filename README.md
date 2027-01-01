@@ -35,7 +35,27 @@ ctest --test-dir build -C Release -L unit   # multi-config generators (MSVC)
 - C++17 compiler
 - Eigen 5.0.0 (bundled zip)
 - **Optional:** Qt 6.8+ with the **Graphs** module (`-DCFVTOOL_ENABLE_QT_GRAPHS=ON`); this option needs CMake 3.25+
+- **Optional:** Intel oneMKL for the multi-threaded direct solver, see [Faster linear solvers](#faster-linear-solvers-optional)
 - **Optional, no extra dependency:** steam tables and CO2, brine and nitrogen properties (`-DCFVTOOL_ENABLE_FLUID_PROPERTIES=ON`), see [Fluid properties](#fluid-properties-optional)
+
+## Faster linear solvers (optional)
+
+Solving the linear system takes most of the time of an implicit simulation. The default solver is direct (LU). For large 3D meshes, choose the iterative solver; this needs no build option:
+
+```cpp
+SolverOptions options;
+options.solver = LinearSolver::Iterative;
+auto phi = solvePDE(mesh, M, RHS, options);
+```
+
+Two CMake options use several processor cores:
+
+| Option | Effect | Requires |
+|--------|--------|----------|
+| `-DCFVTOOL_ENABLE_MKL=ON` | The direct solver is PARDISO, which is multi-threaded | [Intel oneMKL](https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html) |
+| `-DCFVTOOL_ENABLE_OPENMP=ON` | The iterative solver multiplies matrices on several threads | Compiler with OpenMP |
+
+See [Solvers and End-to-End Pipeline](docs/solvers_and_pipeline.md#choosing-a-solver) for timings and advice.
 
 ## Qt Graphs visualization (optional)
 

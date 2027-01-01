@@ -44,6 +44,14 @@ option(CFVTOOL_ENABLE_FLUID_PROPERTIES
     "Build the steam tables and the CO2, brine and nitrogen properties"
     OFF)
 
+option(CFVTOOL_ENABLE_OPENMP
+    "Run Eigen's iterative solver on several threads"
+    OFF)
+
+option(CFVTOOL_ENABLE_MKL
+    "Use the multi-threaded direct solver PARDISO (requires Intel oneMKL)"
+    OFF)
+
 option(CFVTOOL_BUILD_TESTS "Build the Google Test suite" ON)
 
 set(LIB_TYPE STATIC)
@@ -64,6 +72,33 @@ add_library(CFVTool ${LIB_TYPE} ${CFVTool_SOURCES})
 target_include_directories(CFVTool PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(CFVTool PUBLIC Eigen3::Eigen)
 target_compile_definitions(CFVTool PRIVATE CFVTOOL_LIBRARY)
+
+if(CFVTOOL_ENABLE_OPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+    # PUBLIC, because programs that use the library compile the same Eigen templates.
+    target_link_libraries(CFVTool PUBLIC OpenMP::OpenMP_CXX)
+    message(STATUS "CFVTOOL_ENABLE_OPENMP=ON — iterative solver runs on several threads")
+else()
+    message(STATUS "CFVTOOL_ENABLE_OPENMP=OFF — iterative solver runs on one thread")
+endif()
+
+if(CFVTOOL_ENABLE_MKL)
+    # mkl_rt is the single library of oneMKL that works with every compiler.
+    find_path(CFVTOOL_MKL_INCLUDE_DIR mkl_pardiso.h
+        HINTS "${MKLROOT}" "$ENV{MKLROOT}" PATH_SUFFIXES include include/mkl)
+    find_library(CFVTOOL_MKL_LIBRARY mkl_rt
+        HINTS "${MKLROOT}" "$ENV{MKLROOT}" PATH_SUFFIXES lib lib/intel64)
+    if(NOT CFVTOOL_MKL_INCLUDE_DIR OR NOT CFVTOOL_MKL_LIBRARY)
+        message(FATAL_ERROR "CFVTOOL_ENABLE_MKL=ON, but Intel oneMKL was not found. "
+            "Run its setvars script first or pass -DMKLROOT=<folder with include and lib>.")
+    endif()
+    target_include_directories(CFVTool PRIVATE "${CFVTOOL_MKL_INCLUDE_DIR}")
+    target_link_libraries(CFVTool PRIVATE "${CFVTOOL_MKL_LIBRARY}")
+    target_compile_definitions(CFVTool PRIVATE CFVTOOL_ENABLE_MKL)
+    message(STATUS "CFVTOOL_ENABLE_MKL=ON — direct solver is PARDISO")
+else()
+    message(STATUS "CFVTOOL_ENABLE_MKL=OFF — direct solver is Eigen SparseLU")
+endif()
 
 install(TARGETS CFVTool
     ARCHIVE DESTINATION lib

@@ -13,12 +13,54 @@ where $\boldsymbol{\phi}$ includes ghost-cell unknowns. `solvePDE` (`solvers/Sol
 ## solvePDE algorithm
 
 1. Scale rows and columns to a largest entry of 1, so that equations with very small coefficients are not mistaken for empty ones.
-2. `Eigen::SparseLU` factorization and back-substitution.
-3. If the matrix is singular and has fewer than 500 rows, use a dense orthogonal decomposition instead. This gives a least-squares solution, for example for a closed domain without a time term.
+2. Solve with `Eigen::SparseLU`, or with the solver chosen in `SolverOptions`.
+3. Direct solver only: if the matrix is singular and has fewer than 500 rows, use a dense orthogonal decomposition instead. This gives a least-squares solution, for example for a closed domain without a time term.
 4. Map solution vector back to `(Nx+2)×(Ny+2)` layout (or 3D flat vector).
 5. Return `CellVariable(mesh, phival)`.
 
 A failed solve throws `std::runtime_error`. Catch it in a Newton loop to retry with a smaller time step.
+
+## Choosing a solver
+
+`solvePDE`, `solveBlockPDE` and `solveLinearSystem` take an optional `SolverOptions`:
+
+```cpp
+SolverOptions options;
+options.solver = LinearSolver::Iterative;
+options.preconditioner = Preconditioner::Diagonal;   // default: ILUT
+options.tolerance = 1e-8;                            // default: 1e-10
+auto phi = solvePDE(mesh, M, b, options);
+```
+
+| Solver | Method | Several threads |
+|--------|--------|-----------------|
+| `Direct` (default) | `Eigen::SparseLU` | no |
+| `Direct` with `CFVTOOL_ENABLE_MKL` | MKL PARDISO from 500 unknowns | yes |
+| `Iterative`, `ILUT` | BiCGSTAB with incomplete LU | no (only its matrix products with OpenMP) |
+| `Iterative`, `Diagonal` | BiCGSTAB with diagonal scaling | matrix products, with `CFVTOOL_ENABLE_OPENMP` |
+
+Times in seconds for convection and diffusion with diffusivities between 0.03 and 30, on two 10-core Xeon E5-2687W v3 processors (10 threads for PARDISO and OpenMP):
+
+| Mesh | SparseLU | PARDISO | ILUT | Diagonal | Diagonal, OpenMP |
+|------|----------|---------|------|----------|------------------|
+| 2D 300², steady | 1.0 | 0.55 | 0.83 | 7.3 | 6.8 |
+| 3D 25³, steady | 3.7 | 0.31 | 0.11 | 0.10 | 0.15 |
+| 3D 40³, steady | 98 | 0.94 | 0.61 | 0.72 | 0.66 |
+| 3D 60³, steady | — | 4.9 | 3.2 | 6.1 | 3.6 |
+| 3D 60³, time step 0.001 | — | 5.0 | 1.7 | 1.1 | 0.63 |
+
+Advice:
+
+- **1D and 2D:** keep the direct solver.
+- **3D:** use the iterative solver with `ILUT`. The time and memory of a direct solver grow much faster with the mesh.
+- **Small time steps in 3D:** try `Diagonal`. The time term makes the system easy, and the cheap iterations win.
+- **The iterative solver throws `std::runtime_error`** if it does not reach the tolerance. Closed domains without a time term and some coupled systems are difficult for it. Use the direct solver there.
+
+`Examples/solver_comparison.cpp` times the solvers on your computer, for example `solver_comparison 3 40`.
+
+Set the number of threads with the environment variable `OMP_NUM_THREADS` (and `MKL_NUM_THREADS` for PARDISO), or with `Eigen::setNbThreads`. More threads than physical cores do not help.
+
+MKL is a separate library: on Windows, the folder with `mkl_rt*.dll` must be on the `PATH` when the program runs.
 
 For repeated transient steps with fixed mesh and coefficients, factorize once outside and reuse the solver (future optimization).
 
@@ -117,6 +159,6 @@ The two-phase flow programs hold several cases. They take the case and the fract
 | Full solve | `Tests/test_solver.cpp` |
 | Multi-geometry loop | `Tests/integration_uniform_test.cpp` |
 | Field arithmetic, integrals, variable coefficients | `Tests/test_field_operations.cpp` |
-| Block systems, scaling, Rhie-Chow | `Tests/test_coupled_systems.cpp` |
+| Block systems, scaling, iterative solver, Rhie-Chow | `Tests/test_coupled_systems.cpp` |
 | Relative permeability, capillary pressure | `Tests/test_two_phase_flow.cpp` |
 | Random permeability | `Tests/test_random_field.cpp` |

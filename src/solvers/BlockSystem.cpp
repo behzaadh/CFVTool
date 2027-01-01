@@ -130,9 +130,10 @@ namespace CFVTool
         return fields;
     }
 
-    std::vector<CellVariable> solveBlockPDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS)
+    std::vector<CellVariable> solveBlockPDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS,
+                                            const SolverOptions &options)
     {
-        return splitCells(mesh, solveLinearSystem(M, RHS));
+        return splitCells(mesh, solveLinearSystem(M, RHS, options));
     }
 
 } // namespace CFVTool

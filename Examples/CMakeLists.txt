@@ -53,6 +53,7 @@ cfvtool_example(fractured_reservoir fractured_reservoir.cpp
 cfvtool_example(low_salinity_1d low_salinity_1d.cpp)
 cfvtool_example(capillary_pressure_fit capillary_pressure_fit.cpp)
 cfvtool_example(coupled_domains coupled_domains.cpp)
+cfvtool_example(solver_comparison solver_comparison.cpp)
 
 if(CFVTOOL_ENABLE_QT_GRAPHS)
     function(cfvtool_qt_example name src)

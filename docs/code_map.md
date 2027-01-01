@@ -13,6 +13,7 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `discretization/Discretization.hpp` | [cfvtool_discretization](../src/discretization/Discretization.hpp) | [Discretization Operators](discretization_operators.md) |
 | `discretization/RhieChow.hpp` | [cfvtool_discretization](../src/discretization/Discretization.hpp) | [Discretization Operators](discretization_operators.md) |
 | `solvers/SolvePDE.hpp` | [cfvtool_solvers](../src/solvers/SolvePDE.hpp) | [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) |
+| `solvers/SolverOptions.hpp` | [cfvtool_solvers](../src/solvers/SolvePDE.hpp) | [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) |
 | `solvers/BlockSystem.hpp` | [cfvtool_solvers](../src/solvers/SolvePDE.hpp) | [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) |
 | `physics/TwoPhaseFlow.hpp` | [cfvtool_two_phase](../src/physics/TwoPhaseFlow.hpp) | — |
 | `physics/RandomField.hpp` | [cfvtool_random_field](../src/physics/RandomField.hpp) | — |

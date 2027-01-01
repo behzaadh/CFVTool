@@ -20,6 +20,7 @@
 #define CFVTOOL_BLOCK_SYSTEM_H
 
 #include "fields/FieldVariables.hpp"
+#include "solvers/SolverOptions.hpp"
 
 #include <vector>
 
@@ -46,7 +47,8 @@ namespace CFVTool
     std::vector<CellVariable> splitCells(const MeshStructure &mesh, const VectorXd &x);
 
     /** @brief Solve a block system whose unknowns all live on \p mesh. */
-    std::vector<CellVariable> solveBlockPDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS);
+    std::vector<CellVariable> solveBlockPDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS,
+                                            const SolverOptions &options = {});
 
     /** @} */
 
