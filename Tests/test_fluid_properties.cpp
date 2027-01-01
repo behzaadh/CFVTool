@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 
 #include "cfvtool.h"
+#include "physics/FluidProperties.hpp"
+#include "physics/SteamTables.hpp"
 
 #include <cmath>
 #include <vector>

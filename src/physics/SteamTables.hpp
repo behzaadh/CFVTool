@@ -3,6 +3,9 @@
  * @brief Properties of water and steam from the IAPWS industrial formulation (IAPWS-IF97).
  *
  * @details
+ * Needs the CMake option `CFVTOOL_ENABLE_FLUID_PROPERTIES=ON`. `cfvtool.h` does not include this
+ * header.
+ *
  * MATLAB: `matlab/PhysicalProperties/IAPWS_IF97.m` by Mark Mikofski. MATLAB
  * `IAPWS_IF97('v_pT', p, T)` becomes `IF97::v_pT(p, T)`. The functions take and return single
  * numbers; apply them to fields with `celleval` and `funceval`:

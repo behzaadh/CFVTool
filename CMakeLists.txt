@@ -23,8 +23,6 @@ set(CFVTool_SOURCES
     src/solvers/BlockSystem.cpp
     src/physics/TwoPhaseFlow.cpp
     src/physics/RandomField.cpp
-    src/physics/SteamTables.cpp
-    src/physics/FluidProperties.cpp
     src/visualization/VtuWriter.cpp
 )
 
@@ -34,11 +32,24 @@ option(CFVTOOL_ENABLE_QT_GRAPHS
     "Build Qt Graphs interactive visualization (requires Qt 6.8+ with Graphs module)"
     OFF)
 
+option(CFVTOOL_ENABLE_FLUID_PROPERTIES
+    "Build the steam tables and the CO2, brine and nitrogen properties"
+    OFF)
+
 option(CFVTOOL_BUILD_TESTS "Build the Google Test suite" ON)
 
 set(LIB_TYPE STATIC)
 if(BUILD_SHARED_LIBS)
     set(LIB_TYPE SHARED)
+endif()
+
+if(CFVTOOL_ENABLE_FLUID_PROPERTIES)
+    list(APPEND CFVTool_SOURCES
+        src/physics/SteamTables.cpp
+        src/physics/FluidProperties.cpp)
+    message(STATUS "CFVTOOL_ENABLE_FLUID_PROPERTIES=ON — building the fluid properties")
+else()
+    message(STATUS "CFVTOOL_ENABLE_FLUID_PROPERTIES=OFF — fluid properties disabled")
 endif()
 
 add_library(CFVTool ${LIB_TYPE} ${CFVTool_SOURCES})
@@ -51,11 +62,18 @@ install(TARGETS CFVTool
     LIBRARY DESTINATION lib
     RUNTIME DESTINATION bin)
 install(FILES src/cfvtool.h src/CFVTool_global.h DESTINATION include/CFVTool)
-# Module headers included by cfvtool.h. The Qt header is installed by its own target.
+# Module headers included by cfvtool.h. The Qt header is installed by its own target and the
+# headers of the fluid properties only together with their implementation.
 install(DIRECTORY src/fields src/discretization src/solvers src/physics src/visualization
     DESTINATION include/CFVTool
     FILES_MATCHING PATTERN "*.hpp"
-    PATTERN "qt" EXCLUDE)
+    PATTERN "qt" EXCLUDE
+    PATTERN "SteamTables.hpp" EXCLUDE
+    PATTERN "FluidProperties.hpp" EXCLUDE)
+if(CFVTOOL_ENABLE_FLUID_PROPERTIES)
+    install(FILES src/physics/SteamTables.hpp src/physics/FluidProperties.hpp
+        DESTINATION include/CFVTool/physics)
+endif()
 
 enable_testing()
 

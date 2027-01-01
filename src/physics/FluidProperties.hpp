@@ -3,6 +3,9 @@
  * @brief Density, viscosity and solubility of CO2, CO2-brine mixtures and nitrogen.
  *
  * @details
+ * Needs the CMake option `CFVTOOL_ENABLE_FLUID_PROPERTIES=ON`. `cfvtool.h` does not include this
+ * header.
+ *
  * MATLAB: `matlab/PhysicalProperties/`. All functions take temperature in K and pressure in Pa
  * and work on single numbers. Apply them to fields with `celleval`:
  *

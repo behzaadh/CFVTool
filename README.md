@@ -33,6 +33,7 @@ ctest --test-dir build -C Release -L unit   # multi-config generators (MSVC)
 - C++17 compiler
 - Eigen 5.0.0 (bundled zip)
 - **Optional:** Qt 6.8+ with the **Graphs** module (`-DCFVTOOL_ENABLE_QT_GRAPHS=ON`); this option needs CMake 3.25+
+- **Optional, no extra dependency:** steam tables and CO2, brine and nitrogen properties (`-DCFVTOOL_ENABLE_FLUID_PROPERTIES=ON`), see [Fluid properties](#fluid-properties-optional)
 
 ## Qt Graphs visualization (optional)
 
@@ -114,9 +115,15 @@ The original MATLAB implementation lives in `matlab/`. C++ examples in `Examples
 
 The comments at the top of the sources in `Examples/` say where they differ from the MATLAB scripts.
 
-### Fluid properties
+### Fluid properties (optional)
 
-The functions of `matlab/PhysicalProperties/` are part of the library. They take single numbers; use `celleval` to apply them to fields.
+The functions of `matlab/PhysicalProperties/` are also converted. The finite-volume library does not need them, so they are disabled by default:
+
+```bash
+cmake -B build -S . -DCFVTOOL_ENABLE_FLUID_PROPERTIES=ON
+```
+
+`cfvtool.h` does not include their headers. The functions take single numbers; use `celleval` to apply them to fields.
 
 | Header | Content | Units |
 |--------|---------|-------|
@@ -124,6 +131,10 @@ The functions of `matlab/PhysicalProperties/` are part of the library. They take
 | `physics/FluidProperties.hpp` | CO2 density and enthalpy, CO2 solubility, density and viscosity of water and brine with CO2, nitrogen density and viscosity | Pa, K, J/mol |
 
 ```cpp
+#include "cfvtool.h"
+#include "physics/FluidProperties.hpp"
+#include "physics/SteamTables.hpp"
+
 CellVariable rho_gas = 0.04401 * celleval(CO2GasDensity, T, p);               // kg/m^3
 CellVariable mu_water = celleval(IF97::mu_pT, 1e-6 * p, T);                   // Pa.s
 ```

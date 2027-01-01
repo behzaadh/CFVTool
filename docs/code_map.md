@@ -16,8 +16,8 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `solvers/BlockSystem.hpp` | @ref cfvtool_solvers | @ref solvers_and_pipeline |
 | `physics/TwoPhaseFlow.hpp` | @ref cfvtool_two_phase | — |
 | `physics/RandomField.hpp` | @ref cfvtool_random_field | — |
-| `physics/SteamTables.hpp` | @ref cfvtool_steam_tables | — |
-| `physics/FluidProperties.hpp` | @ref cfvtool_fluid_properties | — |
+| `physics/SteamTables.hpp` (optional) | @ref cfvtool_steam_tables | — |
+| `physics/FluidProperties.hpp` (optional) | @ref cfvtool_fluid_properties | — |
 | `visualization/VtuWriter.hpp` | @ref cfvtool_visualization | @ref visualization |
 | `internal/GridIndex.hpp` | — | @ref mesh_and_indexing |
 | `internal/SparseAssembly.hpp` | — | @ref sparse_assembly |
@@ -38,6 +38,8 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `physics/SteamTables.cpp` | IAPWS-IF97 water and steam; coefficients in `internal/IF97Coefficients.hpp` |
 | `physics/FluidProperties.cpp` | CO2, CO2-brine and nitrogen |
 | `visualization/VtuWriter.cpp` | VTK XML streaming writer |
+
+`SteamTables` and `FluidProperties` are built only with `-DCFVTOOL_ENABLE_FLUID_PROPERTIES=ON`.
 
 ## Data flow through `src/`
 

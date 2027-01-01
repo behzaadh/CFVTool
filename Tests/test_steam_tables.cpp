@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include "cfvtool.h"
+#include "physics/SteamTables.hpp"
 
 #include <cmath>
 #include <vector>
