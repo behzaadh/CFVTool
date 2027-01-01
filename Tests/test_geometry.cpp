@@ -2,8 +2,12 @@
 #include <gtest/gtest.h>
 
 #include "cfvtool.h"
+#include "internal/GridGeometry.hpp"
+#include "internal/SparseAssembly.hpp"
 #include "test_helpers.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <stdexcept>
@@ -299,4 +303,83 @@ TEST(Geometry, CylindricalMeshLimitsTheAngleNotTheHeight)
     auto m = createMeshCylindrical3D(3, 4, 5, 1.0, 7.0, 10.0).MS;
     EXPECT_NEAR(m.Facecenters.Y(4), 2.0 * std::acos(-1.0), 1e-12);
     EXPECT_NEAR(m.Facecenters.Z(5), 10.0, 1e-12);
+}
+
+// The operators fill their matrix directly. The result has to be what Eigen builds from triplets.
+TEST(StencilMatrix, MatchesAssemblyFromTriplets)
+{
+    for (const auto &c : allMeshes())
+    {
+        SCOPED_TRACE(c.name);
+        const internal::GridGeometry g(c.mesh);
+        const std::array<Eigen::Index, 3> offsets{{-1, 0, 1}};
+        const auto coefficients = [](int i, int j, int k)
+        {
+            // Some exact zeros, which must not be stored.
+            return std::array<double, 3>{{double(i % 2), 1.0 + i + 10.0 * j + 100.0 * k, double(j % 2)}};
+        };
+        const SpMat direct = internal::stencilMatrix(g, offsets, coefficients);
+
+        std::vector<Eigen::Triplet<double>> triplets;
+        g.forEachCell([&](int i, int j, int k)
+                      {
+            const int row = static_cast<int>(g.cell(i, j, k));
+            const auto values = coefficients(i, j, k);
+            for (int p = 0; p < 3; ++p)
+                internal::addTriplet(triplets, row, row + static_cast<int>(offsets[p]), values[p]); });
+        const int size = static_cast<int>(g.paddedSize());
+        const SpMat expected = internal::fromTriplets(size, size, triplets);
+
+        EXPECT_TRUE(direct.isCompressed());
+        ASSERT_EQ(direct.nonZeros(), expected.nonZeros());
+        EXPECT_TRUE(std::equal(direct.outerIndexPtr(), direct.outerIndexPtr() + size + 1, expected.outerIndexPtr()));
+        EXPECT_TRUE(std::equal(direct.innerIndexPtr(), direct.innerIndexPtr() + direct.nonZeros(), expected.innerIndexPtr()));
+        EXPECT_TRUE(std::equal(direct.valuePtr(), direct.valuePtr() + direct.nonZeros(), expected.valuePtr()));
+    }
+}
+
+// Release builds do not check array indices, so a wrong size would silently use other memory.
+TEST(BoundarySizes, WrongSizesAreRejectedOnEverySide)
+{
+    for (const auto &c : allMeshes())
+    {
+        const auto good = createBC(c.mesh);
+        EXPECT_NO_THROW(boundaryCondition(good)) << c.name;
+
+        sBC BoundaryCondition::*const sides[] = {&BoundaryCondition::Left, &BoundaryCondition::Right,
+                                                 &BoundaryCondition::Bottom, &BoundaryCondition::Top,
+                                                 &BoundaryCondition::Back, &BoundaryCondition::Front};
+        MatrixXd sBC::*const arrays[] = {&sBC::A, &sBC::B, &sBC::C};
+        for (int side = 0; side < 2 * rankOf(c.mesh); ++side)
+        {
+            for (int array = 0; array < 3; ++array)
+            {
+                SCOPED_TRACE(c.name + " side " + std::to_string(side) + " array " + std::to_string(array));
+                auto BC = good;
+                MatrixXd &m = BC.*sides[side].*arrays[array];
+                const MatrixXd tooLong = MatrixXd::Ones(m.rows() + 1, m.cols());
+                for (const MatrixXd &wrong : {tooLong, MatrixXd()})
+                {
+                    m = wrong;
+                    EXPECT_THROW(boundaryCondition(BC), std::invalid_argument);
+                    EXPECT_THROW(createCellVariable(c.mesh, 1.0, &BC), std::invalid_argument);
+                }
+            }
+        }
+    }
+}
+
+TEST(FluxLimiterName, IgnoresCaseAndRejectsUnknownNames)
+{
+    // At r = 0.4: MinMod gives 0.4 and SUPERBEE 0.8.
+    EXPECT_DOUBLE_EQ(fluxLimiter("minmod")(0.4), 0.4);
+    EXPECT_DOUBLE_EQ(fluxLimiter("MinMod")(0.4), 0.4);
+    EXPECT_DOUBLE_EQ(fluxLimiter("Superbee")(0.4), 0.8);
+    EXPECT_DOUBLE_EQ(fluxLimiter()(0.4), 0.8);
+    EXPECT_THROW(fluxLimiter("Superbe"), std::invalid_argument);
+    EXPECT_THROW(fluxLimiter(""), std::invalid_argument);
+
+    const auto m = createMesh1D(5, 1.0).MS;
+    EXPECT_THROW(convectionTvdTerm(createFaceVariable(m, 1.0), createCellVariable(m, 1.0), "Superbe"),
+                 std::invalid_argument);
 }

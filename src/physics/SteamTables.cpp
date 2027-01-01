@@ -41,7 +41,11 @@ namespace CFVTool
         namespace
         {
 
-            using IF97Tables::Term;
+            using internal::Derivatives;
+            using internal::power;
+            using internal::powerSum;
+            using internal::powerSumDerivatives;
+            using internal::Term;
 
             constexpr double NaN = std::numeric_limits<double>::quiet_NaN();
 
@@ -55,55 +59,6 @@ namespace CFVTool
             constexpr double p3cd = 19.00881189173929;             // [MPa] where T3cd_p crosses the saturation line
             constexpr double p3y = 21.93161551, p3z = 21.90096265; // [MPa] limits near the critical point
             constexpr double kJ_per_MJ = 1000.0;                   // [(kJ/m^3)/MPa]
-
-            /** x^n for an integer n. */
-            double ipow(double x, int n)
-            {
-                double base = n < 0 ? 1.0 / x : x, result = 1.0;
-                for (unsigned k = n < 0 ? -n : n; k; k >>= 1)
-                {
-                    if (k & 1u)
-                        result *= base;
-                    base *= base;
-                }
-                return result;
-            }
-
-            /** sum n x^I y^J. */
-            template <int Count>
-            double sum(const Term (&terms)[Count], double x, double y)
-            {
-                double s = 0.0;
-                for (const Term &t : terms)
-                    s += t.n * ipow(x, t.I) * ipow(y, t.J);
-                return s;
-            }
-
-            /** First and second derivatives of sum n x^I y^J. */
-            struct Derivatives
-            {
-                double x = 0, y = 0, xx = 0, yy = 0, xy = 0;
-            };
-
-            template <int Count>
-            Derivatives derivatives(const Term (&terms)[Count], double x, double y)
-            {
-                Derivatives d;
-                for (const Term &t : terms)
-                {
-                    const double a = t.n * ipow(x, t.I), b = ipow(y, t.J);
-                    const double ax = t.I ? t.n * t.I * ipow(x, t.I - 1) : 0.0;
-                    const double by = t.J ? t.J * ipow(y, t.J - 1) : 0.0;
-                    d.x += ax * b;
-                    d.y += a * by;
-                    d.xy += ax * by;
-                    if (t.I > 1 || t.I < 0)
-                        d.xx += ax * (t.I - 1) / x * b;
-                    if (t.J > 1 || t.J < 0)
-                        d.yy += a * by * (t.J - 1) / y;
-                }
-                return d;
-            }
 
             // ------------------------------------------------------------------ fundamental equations
 
@@ -130,7 +85,7 @@ namespace CFVTool
             GibbsState region1(double p, double T)
             {
                 const double pstar = 16.53, tau = 1386.0 / T;
-                Derivatives g = derivatives(IF97Tables::region1, 7.1 - p / pstar, tau - 1.222);
+                Derivatives g = powerSumDerivatives<IF97Tables::region1>(7.1 - p / pstar, tau - 1.222);
                 g.x = -g.x; // the first argument is 7.1 - pi
                 g.xy = -g.xy;
                 return fromGibbs(g, T, tau, pstar);
@@ -139,8 +94,8 @@ namespace CFVTool
             GibbsState region2(double p, double T)
             {
                 const double tau = 540.0 / T;
-                const Derivatives ideal = derivatives(IF97Tables::region2ideal, 1.0, tau);
-                Derivatives g = derivatives(IF97Tables::region2, p, tau - 0.5);
+                const Derivatives ideal = powerSumDerivatives<IF97Tables::region2ideal>(1.0, tau);
+                Derivatives g = powerSumDerivatives<IF97Tables::region2>(p, tau - 0.5);
                 g.x += 1.0 / p;
                 g.xx -= 1.0 / (p * p);
                 g.y += ideal.y;
@@ -159,7 +114,7 @@ namespace CFVTool
             HelmholtzState region3(double rho, double T)
             {
                 const double n0 = 1.0658070028513, tau = Tc / T, delta = rho / rhoc;
-                Derivatives f = derivatives(IF97Tables::region3, delta, tau);
+                Derivatives f = powerSumDerivatives<IF97Tables::region3>(delta, tau);
                 f.x += n0 / delta;
                 f.xx -= n0 / (delta * delta);
                 HelmholtzState s;
@@ -266,10 +221,9 @@ namespace CFVTool
                     x = std::pow(x, r.c);
                 if (r.d != 1.0)
                     y = std::pow(y, r.d);
-                double s = 0.0;
-                for (int i = 0; i < r.count; ++i)
-                    s += r.terms[i].n * ipow(x, r.terms[i].I) * ipow(y, r.terms[i].J);
-                return r.v * (r.e == 0.0 ? std::exp(s) : ipow(s, static_cast<int>(r.e)));
+                const double s = r.sum(x, y);
+                return r.v * (r.e == 0.0 ? std::exp(s) : r.e == 4.0 ? power<4>(s)
+                                                                    : s);
             }
 
             /** Volume of saturated vapour in region 3. */
@@ -300,16 +254,18 @@ namespace CFVTool
                 double mu, dT, drho;
             };
 
+            // Terms H (1/T - 1)^I (rho - 1)^J of the viscosity equation in reduced variables.
+            constexpr Term viscosityTerms[] = {
+                {0, 0, 0.520094}, {1, 0, 0.0850895}, {2, 0, -1.08374}, {3, 0, -0.289555}, {0, 1, 0.222531}, {1, 1, 0.999115}, {2, 1, 1.88797}, {3, 1, 1.26613}, {5, 1, 0.120573}, {0, 2, -0.281378}, {1, 2, -0.906851}, {2, 2, -0.772479}, {3, 2, -0.489837}, {4, 2, -0.257040}, {0, 3, 0.161913}, {1, 3, 0.257399}, {0, 4, -0.0325372}, {3, 4, 0.0698452}, {4, 5, 0.00872102}, {3, 6, -0.00435673}, {5, 6, -0.000593264}};
+
             Viscosity viscosity(double rho, double T)
             {
                 // mu = mu0(T) exp(rho sum H (1/T - 1)^I (rho - 1)^J) in reduced variables.
-                static constexpr Term H[] = {
-                    {0, 0, 0.520094}, {1, 0, 0.0850895}, {2, 0, -1.08374}, {3, 0, -0.289555}, {0, 1, 0.222531}, {1, 1, 0.999115}, {2, 1, 1.88797}, {3, 1, 1.26613}, {5, 1, 0.120573}, {0, 2, -0.281378}, {1, 2, -0.906851}, {2, 2, -0.772479}, {3, 2, -0.489837}, {4, 2, -0.257040}, {0, 3, 0.161913}, {1, 3, 0.257399}, {0, 4, -0.0325372}, {3, 4, 0.0698452}, {4, 5, 0.00872102}, {3, 6, -0.00435673}, {5, 6, -0.000593264}};
                 const double t = T / Tc, r = rho / rhoc, u = 1.0 / t;
                 const double D = 1.67752 + u * (2.20462 + u * (0.6366564 - u * 0.241605));
                 const double dDdu = 2.20462 + u * (2.0 * 0.6366564 - u * 3.0 * 0.241605);
-                const double S = sum(H, u - 1.0, r - 1.0);
-                const Derivatives dS = derivatives(H, u - 1.0, r - 1.0);
+                const double S = powerSum<viscosityTerms>(u - 1.0, r - 1.0);
+                const Derivatives dS = powerSumDerivatives<viscosityTerms>(u - 1.0, r - 1.0);
                 Viscosity v;
                 v.mu = 1e-6 * 100.0 * std::sqrt(t) / D * std::exp(r * S);
                 v.dT = v.mu * (0.5 * u + u * u * (dDdu / D - r * dS.x)) / Tc;
@@ -325,9 +281,9 @@ namespace CFVTool
                 const double dt = std::fabs(t - 1.0) + 0.00308976;
                 const double Q = 2.0 + 0.0822994 / std::pow(dt, 0.6);
                 const double S = t >= 1.0 ? 1.0 / dt : 10.0932 / std::pow(dt, 0.6);
-                const double k2 = (0.0701309 / ipow(t, 10) + 0.0118520) * std::pow(r, 1.8) * std::exp(0.642857 * (1.0 - std::pow(r, 2.8))) +
+                const double k2 = (0.0701309 / power<10>(t) + 0.0118520) * std::pow(r, 1.8) * std::exp(0.642857 * (1.0 - std::pow(r, 2.8))) +
                                   0.00169937 * S * std::pow(r, Q) * std::exp(Q / (1.0 + Q) * (1.0 - std::pow(r, 1.0 + Q))) -
-                                  1.0200 * std::exp(-4.11717 * std::pow(t, 1.5) - 6.17937 / ipow(r, 5));
+                                  1.0200 * std::exp(-4.11717 * std::pow(t, 1.5) - 6.17937 / power<5>(r));
                 return k0 + k1 + k2;
             }
 
@@ -387,7 +343,7 @@ namespace CFVTool
                 }
                 else
                 {
-                    if (h > L.hL && h <= L.hV && p <= 22.0 * sum(IF97Tables::p3sat_h, h / 2600.0 - 1.02, h / 2600.0 - 0.608))
+                    if (h > L.hL && h <= L.hV && p <= 22.0 * powerSum<IF97Tables::p3sat_h>(h / 2600.0 - 1.02, h / 2600.0 - 0.608))
                         return Region::r4;
                     if (h <= region1(p, TB13).h)
                         return Region::r1;
@@ -405,17 +361,17 @@ namespace CFVTool
                 switch (region)
                 {
                 case Region::r1:
-                    return sum(IF97Tables::T1_ph, p, h / 2500.0 + 1.0);
+                    return powerSum<IF97Tables::T1_ph>(p, h / 2500.0 + 1.0);
                 case Region::r2a:
-                    return sum(IF97Tables::T2a_ph, p, h / 2000.0 - 2.1);
+                    return powerSum<IF97Tables::T2a_ph>(p, h / 2000.0 - 2.1);
                 case Region::r2b:
-                    return sum(IF97Tables::T2b_ph, p - 2.0, h / 2000.0 - 2.6);
+                    return powerSum<IF97Tables::T2b_ph>(p - 2.0, h / 2000.0 - 2.6);
                 case Region::r2c:
-                    return sum(IF97Tables::T2c_ph, p + 25.0, h / 2000.0 - 1.8);
+                    return powerSum<IF97Tables::T2c_ph>(p + 25.0, h / 2000.0 - 1.8);
                 case Region::r3a:
-                    return 760.0 * sum(IF97Tables::T3a_ph, p / 100.0 + 0.240, h / 2300.0 - 0.615);
+                    return 760.0 * powerSum<IF97Tables::T3a_ph>(p / 100.0 + 0.240, h / 2300.0 - 0.615);
                 case Region::r3b:
-                    return 860.0 * sum(IF97Tables::T3b_ph, p / 100.0 + 0.298, h / 2800.0 - 0.720);
+                    return 860.0 * powerSum<IF97Tables::T3b_ph>(p / 100.0 + 0.298, h / 2800.0 - 0.720);
                 case Region::r4:
                     return Tsat_p(p);
                 default:
@@ -426,8 +382,8 @@ namespace CFVTool
             /** Volume in region 3a or 3b. */
             double backwardV3(Region region, double p, double h)
             {
-                return region == Region::r3a ? 0.0028 * sum(IF97Tables::v3a_ph, p / 100.0 + 0.128, h / 2100.0 - 0.727)
-                                             : 0.0088 * sum(IF97Tables::v3b_ph, p / 100.0 + 0.0661, h / 2800.0 - 0.720);
+                return region == Region::r3a ? 0.0028 * powerSum<IF97Tables::v3a_ph>(p / 100.0 + 0.128, h / 2100.0 - 0.727)
+                                             : 0.0088 * powerSum<IF97Tables::v3b_ph>(p / 100.0 + 0.0661, h / 2800.0 - 0.720);
             }
 
             // ------------------------------------------------------------------ saturated liquid and vapour
@@ -529,7 +485,7 @@ namespace CFVTool
             const double A = (u + nS[0]) * u + nS[1];
             const double B = (nS[2] * u + nS[3]) * u + nS[4];
             const double C = (nS[5] * u + nS[6]) * u + nS[7];
-            return ipow(2.0 * C / (-B + std::sqrt(B * B - 4.0 * A * C)), 4);
+            return power<4>(2.0 * C / (-B + std::sqrt(B * B - 4.0 * A * C)));
         }
 
         double Tsat_p(double p)

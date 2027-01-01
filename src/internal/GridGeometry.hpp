@@ -12,8 +12,18 @@
  *
  * and a face gradient is \f$(\phi_{hi}-\phi_{lo})/(h\,\Delta)\f$, where \f$h\f$ converts a
  * coordinate step to a length (\f$r\f$ for \f$\theta\f$, \f$r\sin\theta\f$ for \f$\phi\f$).
- * `GridGeometry` supplies \f$a_{lo}\f$, \f$a_{hi}\f$, \f$h\f$ and the storage indices, so an
- * operator is written once instead of once per geometry.
+ * `GridGeometry` supplies the sizes and storage indices. `StaticGeometry` adds \f$a_{lo}\f$,
+ * \f$a_{hi}\f$ and \f$h\f$. Its coordinate system is a template parameter and the axis is an
+ * `Axis<N>`, so the compiler generates loops without geometry tests for every mesh type, while an
+ * operator is still written only once:
+ *
+ * @code
+ * withGeometry(mesh, [&](const auto &g) {          // the only test of mesh.Dimension
+ *     g.forEachAxis([&](auto axis) {               // Axis<0>, Axis<1>, ...
+ *         g.forEachCell([&](int i, int j, int k) {
+ *             const AxisStencil s = g.stencil(axis, i, j, k);
+ *             ...
+ * @endcode
  *
  * | Geometry | axis 0 | axis 1 | axis 2 |
  * |----------|--------|--------|--------|
@@ -35,6 +45,8 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <utility>
 
 namespace CFVTool
 {
@@ -54,62 +66,71 @@ namespace CFVTool
             bool atLo, atHi;       ///< cell touches the low/high domain boundary
         };
 
+        /** @brief Number of a coordinate axis as a type. Converts to `int`. */
+        template <int N>
+        using Axis = std::integral_constant<int, N>;
+
+        /** @brief How face areas and cell volumes depend on the first coordinate. */
+        enum class Radial
+        {
+            None,     ///< Cartesian
+            Cylinder, ///< area grows with \f$r\f$
+            Shell,    ///< full sphere, exact shell volume (spherical 1D)
+            Sphere    ///< area grows with \f$r^2\f$, midpoint volume (spherical 3D)
+        };
+
+        /**
+         * @brief Coordinate system of a mesh as a type.
+         * @tparam Rank    Number of coordinate axes.
+         * @tparam R       Dependence on the radius.
+         * @tparam Angular Whether axis 1 is an angle.
+         */
+        template <int Rank, Radial R, bool Angular>
+        struct Metric
+        {
+            static constexpr int rank = Rank;
+            static constexpr Radial radial = R;
+            static constexpr bool angular = Angular;
+        };
+
+        /** @brief Call \p f with the `Metric` that belongs to a geometry tag such as `eCartesian_2D`. */
+        template <typename F>
+        auto withMetric(double d, F f)
+        {
+            if (dimIs(d, eCartesian_1D))
+                return f(Metric<1, Radial::None, false>{});
+            if (dimIs(d, eCylindrical_1D))
+                return f(Metric<1, Radial::Cylinder, false>{});
+            if (dimIs(d, eSpherical_1D))
+                return f(Metric<1, Radial::Shell, false>{});
+            if (dimIs(d, eCartesian_2D))
+                return f(Metric<2, Radial::None, false>{});
+            if (dimIs(d, eCylindrical_2D))
+                return f(Metric<2, Radial::Cylinder, false>{});
+            if (dimIs(d, eRadial_2D))
+                return f(Metric<2, Radial::Cylinder, true>{});
+            if (dimIs(d, eCartesian_3D))
+                return f(Metric<3, Radial::None, false>{});
+            if (dimIs(d, eCylindrical_3D))
+                return f(Metric<3, Radial::Cylinder, true>{});
+            if (dimIs(d, eSpherical_3D))
+                return f(Metric<3, Radial::Sphere, true>{});
+            throw std::invalid_argument("CFVTool: unknown mesh geometry tag " + std::to_string(d));
+        }
+
+        /** @brief Sizes and storage indices of a mesh, for code that does not need the metric factors. */
         class GridGeometry
         {
         public:
-            explicit GridGeometry(const MeshStructure &mesh) : mesh_(mesh)
+            explicit GridGeometry(const MeshStructure &mesh)
+                : GridGeometry(mesh, withMetric(mesh.Dimension, [](auto metric)
+                                                { return decltype(metric)::rank; }))
             {
-                const double d = mesh.Dimension;
-                if (dimIs(d, eCartesian_1D))
-                {
-                    rank = 1;
-                }
-                else if (dimIs(d, eCylindrical_1D))
-                {
-                    rank = 1;
-                    radial_ = Radial::Cylinder;
-                }
-                else if (dimIs(d, eSpherical_1D))
-                {
-                    rank = 1;
-                    radial_ = Radial::Shell;
-                }
-                else if (dimIs(d, eCartesian_2D))
-                {
-                    rank = 2;
-                }
-                else if (dimIs(d, eCylindrical_2D))
-                {
-                    rank = 2;
-                    radial_ = Radial::Cylinder;
-                }
-                else if (dimIs(d, eRadial_2D))
-                {
-                    rank = 2;
-                    radial_ = Radial::Cylinder;
-                    angular_ = true;
-                }
-                else if (dimIs(d, eCartesian_3D))
-                {
-                    rank = 3;
-                }
-                else if (dimIs(d, eCylindrical_3D))
-                {
-                    rank = 3;
-                    radial_ = Radial::Cylinder;
-                    angular_ = true;
-                }
-                else if (dimIs(d, eSpherical_3D))
-                {
-                    rank = 3;
-                    radial_ = Radial::Sphere;
-                    angular_ = true;
-                }
-                else
-                {
-                    throw std::invalid_argument("CFVTool: unknown mesh geometry tag " + std::to_string(d));
-                }
+            }
 
+        protected:
+            GridGeometry(const MeshStructure &mesh, int axes) : rank(axes), mesh_(mesh)
+            {
                 n[0] = mesh.Dims[0];
                 n[1] = rank > 1 ? mesh.Dims[1] : 1;
                 n[2] = rank > 2 ? mesh.Dims[2] : 1;
@@ -119,7 +140,8 @@ namespace CFVTool
                 stride[2] = stride[1] * (n[1] + 2);
             }
 
-            int rank = 0;                ///< number of coordinate axes
+        public:
+            int rank;                    ///< number of coordinate axes
             int n[3] = {1, 1, 1};        ///< interior cells per axis (1 for unused axes)
             Index stride[3] = {1, 1, 1}; ///< padded index step per axis
 
@@ -177,95 +199,6 @@ namespace CFVTool
                                                                 : mesh_.Cellsize.Z;
             }
 
-            /** @brief Physical length per coordinate unit along \p axis, at cell centre \f$(i,j)\f$. */
-            double scale(int axis, int i, int j) const
-            {
-                if (axis == 0 || !angular_)
-                {
-                    return 1.0;
-                }
-                const double r = mesh_.Cellcenters.X[i];
-                if (axis == 1)
-                {
-                    return r;
-                }
-                return radial_ == Radial::Sphere ? r * std::sin(mesh_.Cellcenters.Y[j]) : 1.0;
-            }
-
-            /**
-             * @brief Volume of an interior cell.
-             *
-             * Per unit depth for Cartesian 1D/2D, per unit length for cylindrical 1D and radial 2D.
-             * Consistent with `stencil`, so that a flux divergence integrates to the boundary flux.
-             */
-            double volume(int i, int j, int k) const
-            {
-                const double pi = 3.14159265358979323846;
-                if (radial_ == Radial::Shell)
-                {
-                    return 4.0 * pi * shellVolume(i);
-                }
-                double v = width(0)[i + 1];
-                if (rank > 1)
-                    v *= scale(1, i, j) * width(1)[j + 1];
-                if (rank > 2)
-                    v *= scale(2, i, j) * width(2)[k + 1];
-                if (radial_ == Radial::Cylinder && !angular_)
-                {
-                    v *= 2.0 * pi * mesh_.Cellcenters.X[i];
-                }
-                return v;
-            }
-
-            /** @brief Neighbour indices and metric factors of an interior cell along \p axis. */
-            AxisStencil stencil(int axis, int i, int j, int k) const
-            {
-                const int q = axis == 0 ? i : axis == 1 ? j
-                                                        : k;
-                const VectorXd &w = width(axis);
-
-                AxisStencil s;
-                s.P = cell(i, j, k);
-                s.lo = s.P - stride[axis];
-                s.hi = s.P + stride[axis];
-                s.faceLo = face(axis, i, j, k);
-                s.faceHi = s.faceLo + faceStride(axis);
-                s.wLo = w[q];
-                s.wP = w[q + 1];
-                s.wHi = w[q + 2];
-                s.atLo = q == 0;
-                s.atHi = q == n[axis] - 1;
-                s.scale = scale(axis, i, j);
-                s.areaLo = s.areaHi = 1.0 / (s.scale * s.wP);
-
-                if (axis == 0 && radial_ != Radial::None)
-                {
-                    const double rw = mesh_.Facecenters.X[i];
-                    const double re = mesh_.Facecenters.X[i + 1];
-                    const double rp = mesh_.Cellcenters.X[i];
-                    if (radial_ == Radial::Cylinder)
-                    {
-                        s.areaLo = rw / (rp * s.wP);
-                        s.areaHi = re / (rp * s.wP);
-                    }
-                    else
-                    {
-                        // Spherical 1D uses the exact shell volume; spherical 3D uses the midpoint
-                        // value r_P^2 dr. Both follow MATLAB FVTool.
-                        const double volume = radial_ == Radial::Shell ? shellVolume(i) : rp * rp * s.wP;
-                        s.areaLo = rw * rw / volume;
-                        s.areaHi = re * re / volume;
-                    }
-                }
-                else if (axis == 1 && radial_ == Radial::Sphere)
-                {
-                    const double sinP = std::sin(mesh_.Cellcenters.Y[j]);
-                    s.areaLo *= std::sin(mesh_.Facecenters.Y[j]) / sinP;
-                    s.areaHi *= std::sin(mesh_.Facecenters.Y[j + 1]) / sinP;
-                }
-                return s;
-            }
-
             /** @brief Call `f(i, j, k)` for every interior cell. */
             template <typename F>
             void forEachCell(F f) const
@@ -276,34 +209,157 @@ namespace CFVTool
                             f(i, j, k);
             }
 
+        protected:
+            const MeshStructure &mesh_;
+        };
+
+        /** @brief `GridGeometry` with metric factors, for a coordinate system known at compile time. */
+        template <typename M>
+        class StaticGeometry : public GridGeometry
+        {
+        public:
+            static constexpr int rank = M::rank;
+            static constexpr int stencilSize = 2 * rank + 1; ///< a cell and its neighbours
+
+            explicit StaticGeometry(const MeshStructure &mesh) : GridGeometry(mesh, M::rank) {}
+
+            /** @brief Call `f(Axis<0>{})`, `f(Axis<1>{})`, ... for every axis of the mesh. */
+            template <typename F>
+            void forEachAxis(F f) const
+            {
+                callForAxes(f, std::make_integer_sequence<int, rank>{});
+            }
+
+            /** @brief Index of a cell in padded storage. */
+            Index cell(int i, int j, int k) const
+            {
+                Index c = i + 1;
+                if constexpr (rank > 1)
+                    c += (j + 1) * stride[1];
+                if constexpr (rank > 2)
+                    c += (k + 1) * stride[2];
+                return c;
+            }
+
+            /** @brief Physical length per coordinate unit along an axis, at cell centre \f$(i,j)\f$. */
+            template <int A>
+            double scale(Axis<A>, [[maybe_unused]] int i, [[maybe_unused]] int j) const
+            {
+                if constexpr (A == 1 && M::angular)
+                    return mesh_.Cellcenters.X[i];
+                else if constexpr (A == 2 && M::radial == Radial::Sphere)
+                    return mesh_.Cellcenters.X[i] * std::sin(mesh_.Cellcenters.Y[j]);
+                else
+                    return 1.0;
+            }
+
             /**
-             * @brief Call `f(face, lo, hi, q, i, j)` for every face normal to \p axis.
+             * @brief Volume of an interior cell.
+             *
+             * Per unit depth for Cartesian 1D/2D, per unit length for cylindrical 1D and radial 2D.
+             * Consistent with `stencil`, so that a flux divergence integrates to the boundary flux.
+             */
+            double volume(int i, [[maybe_unused]] int j, [[maybe_unused]] int k) const
+            {
+                constexpr double pi = 3.14159265358979323846;
+                if constexpr (M::radial == Radial::Shell)
+                {
+                    return 4.0 * pi * shellVolume(i);
+                }
+                else
+                {
+                    double v = width(0)[i + 1];
+                    if constexpr (rank > 1)
+                        v *= scale(Axis<1>{}, i, j) * width(1)[j + 1];
+                    if constexpr (rank > 2)
+                        v *= scale(Axis<2>{}, i, j) * width(2)[k + 1];
+                    if constexpr (M::radial == Radial::Cylinder && !M::angular)
+                        v *= 2.0 * pi * mesh_.Cellcenters.X[i];
+                    return v;
+                }
+            }
+
+            /** @brief Neighbour indices and metric factors of an interior cell along an axis. */
+            template <int A>
+            AxisStencil stencil(Axis<A> axis, int i, int j, int k) const
+            {
+                const int q = along(axis, i, j, k);
+                const VectorXd &w = width(A);
+
+                AxisStencil s;
+                s.P = cell(i, j, k);
+                s.lo = s.P - stride[A];
+                s.hi = s.P + stride[A];
+                s.faceLo = face(A, i, j, k);
+                s.faceHi = s.faceLo + faceStride(A);
+                s.wLo = w[q];
+                s.wP = w[q + 1];
+                s.wHi = w[q + 2];
+                s.atLo = q == 0;
+                s.atHi = q == n[A] - 1;
+                s.scale = scale(axis, i, j);
+                s.areaLo = s.areaHi = 1.0 / (s.scale * s.wP);
+
+                if constexpr (A == 0 && M::radial != Radial::None)
+                {
+                    const double rw = mesh_.Facecenters.X[i];
+                    const double re = mesh_.Facecenters.X[i + 1];
+                    const double rp = mesh_.Cellcenters.X[i];
+                    if constexpr (M::radial == Radial::Cylinder)
+                    {
+                        s.areaLo = rw / (rp * s.wP);
+                        s.areaHi = re / (rp * s.wP);
+                    }
+                    else
+                    {
+                        // Spherical 1D uses the exact shell volume; spherical 3D uses the midpoint
+                        // value r_P^2 dr. Both follow MATLAB FVTool.
+                        const double volume = M::radial == Radial::Shell ? shellVolume(i) : rp * rp * s.wP;
+                        s.areaLo = rw * rw / volume;
+                        s.areaHi = re * re / volume;
+                    }
+                }
+                else if constexpr (A == 1 && M::radial == Radial::Sphere)
+                {
+                    const double sinP = std::sin(mesh_.Cellcenters.Y[j]);
+                    s.areaLo *= std::sin(mesh_.Facecenters.Y[j]) / sinP;
+                    s.areaHi *= std::sin(mesh_.Facecenters.Y[j + 1]) / sinP;
+                }
+                return s;
+            }
+
+            /**
+             * @brief Call `f(face, lo, hi, q, i, j)` for every face normal to an axis.
              *
              * `face` is the face index, `lo`/`hi` the padded cells on either side and `q` the face
              * number along the axis (0 and N are domain boundaries).
              */
-            template <typename F>
-            void forEachFace(int axis, F f) const
+            template <int A, typename F>
+            void forEachFace(Axis<A> axis, F f) const
             {
-                for (int k = 0; k < n[2] + (axis == 2); ++k)
-                    for (int j = 0; j < n[1] + (axis == 1); ++j)
-                        for (int i = 0; i < n[0] + (axis == 0); ++i)
+                for (int k = 0; k < n[2] + (A == 2); ++k)
+                    for (int j = 0; j < n[1] + (A == 1); ++j)
+                        for (int i = 0; i < n[0] + (A == 0); ++i)
                         {
                             const Index hi = cell(i, j, k);
-                            f(face(axis, i, j, k), hi - stride[axis], hi, axis == 0 ? i : axis == 1 ? j
-                                                                                                    : k,
-                              i, j);
+                            f(face(A, i, j, k), hi - stride[A], hi, along(axis, i, j, k), i, j);
                         }
             }
 
-        private:
-            enum class Radial
+            /** @brief The cell index that counts along an axis. */
+            template <int A>
+            static constexpr int along(Axis<A>, int i, int j, int k)
             {
-                None,
-                Cylinder,
-                Shell,
-                Sphere
-            };
+                return A == 0 ? i : A == 1 ? j
+                                           : k;
+            }
+
+        private:
+            template <typename F, int... A>
+            static void callForAxes(F &f, std::integer_sequence<int, A...>)
+            {
+                (f(Axis<A>{}), ...);
+            }
 
             /** @brief Exact volume of spherical shell \p i per unit solid angle. */
             double shellVolume(int i) const
@@ -312,11 +368,15 @@ namespace CFVTool
                 const double re = mesh_.Facecenters.X[i + 1];
                 return (re * re * re - rw * rw * rw) / 3.0;
             }
-
-            const MeshStructure &mesh_;
-            Radial radial_ = Radial::None;
-            bool angular_ = false; ///< axis 1 is an angle
         };
+
+        /** @brief Call \p f with the `StaticGeometry` of a mesh and return its result. */
+        template <typename F>
+        auto withGeometry(const MeshStructure &mesh, F f)
+        {
+            return withMetric(mesh.Dimension, [&](auto metric)
+                              { return f(StaticGeometry<decltype(metric)>(mesh)); });
+        }
 
         /** @brief Component of a face field normal to \p axis. */
         inline MatrixXd &faceComponent(FaceVariable &f, int axis)
@@ -335,6 +395,41 @@ namespace CFVTool
                 throw std::invalid_argument("CFVTool: face field size does not match its mesh");
             }
             return m.data();
+        }
+
+        /**
+         * @brief Check that `A`, `B` and `C` of every boundary have one value per boundary face.
+         *
+         * Eigen does not check indices in release builds, so a wrong size would read other memory.
+         */
+        inline void checkBoundarySizes(const GridGeometry &g, const BoundaryCondition &BC)
+        {
+            const auto check = [](const char *side, const sBC &s, Index rows, Index cols)
+            {
+                const std::pair<char, const MatrixXd *> arrays[] = {{'A', &s.A}, {'B', &s.B}, {'C', &s.C}};
+                for (const auto &[name, m] : arrays)
+                {
+                    if (m->rows() != rows || m->cols() != cols)
+                    {
+                        throw std::invalid_argument(
+                            std::string("CFVTool: boundary array ") + side + "." + name + " is " +
+                            std::to_string(m->rows()) + " x " + std::to_string(m->cols()) + ", but the mesh needs " +
+                            std::to_string(rows) + " x " + std::to_string(cols));
+                    }
+                }
+            };
+            check("Left", BC.Left, g.n[1], g.n[2]);
+            check("Right", BC.Right, g.n[1], g.n[2]);
+            if (g.rank > 1)
+            {
+                check("Bottom", BC.Bottom, g.n[0], g.n[2]);
+                check("Top", BC.Top, g.n[0], g.n[2]);
+            }
+            if (g.rank > 2)
+            {
+                check("Back", BC.Back, g.n[0], g.n[1]);
+                check("Front", BC.Front, g.n[0], g.n[1]);
+            }
         }
 
         /** @brief Raw padded cell values, after checking that the size matches the mesh. */

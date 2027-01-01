@@ -66,9 +66,9 @@ Each constructor fills `MS` (`MeshStructure`) inside a `createMesh*` wrapper str
 
 ## Metric factors (curvilinear 1D)
 
-**Cylindrical** ($r$-coordinate): cell volume $\propto r_P \Delta r$, face area $\propto r_f$. `internal::GridGeometry` uses `Facecenters` and `Cellcenters` for $r_f$, $r_P$.
+**Cylindrical** ($r$-coordinate): cell volume $\propto r_P \Delta r$, face area $\propto r_f$. `internal::StaticGeometry` uses `Facecenters` and `Cellcenters` for $r_f$, $r_P$.
 
-**Spherical** ($r$): volume $\frac13(r_{e}^3-r_w^3)$, face area $\propto r_f^2$. See `internal::GridGeometry`.
+**Spherical** ($r$): volume $\frac13(r_{e}^3-r_w^3)$, face area $\propto r_f^2$. See `internal::StaticGeometry`.
 
 ## Visualization grid
 

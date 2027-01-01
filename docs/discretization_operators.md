@@ -115,7 +115,7 @@ It works on Cartesian 2D meshes and assumes that no flow crosses the domain boun
 | `convectionTvdTerm` | TVD deferred correction (all geometries) | `(SpMat, VectorXd)` |
 | `convectionTvdRHS` | TVD higher-order RHS only | `VectorXd` |
 
-TVD reconstruction relies on a flux limiter $\psi(r)$ chosen via `fluxLimiter("SUPERBEE" | "VanLeer" | "MinMod" | "MUSCL" | …)`. Because the limited correction depends on $\phi$, TVD solves are iterated (deferred correction): the limiter term is evaluated from the previous iterate and moved to the RHS.
+TVD reconstruction relies on a flux limiter $\psi(r)$ chosen via `fluxLimiter("SUPERBEE" | "VanLeer" | "MinMod" | "MUSCL" | …)`. Upper and lower case are the same, and an unknown name throws `std::invalid_argument`. Because the limited correction depends on $\phi$, TVD solves are iterated (deferred correction): the limiter term is evaluated from the previous iterate and moved to the RHS.
 
 ## Face averaging (utilities)
 
@@ -140,11 +140,11 @@ TVD reconstruction relies on a flux limiter $\psi(r)$ chosen via `fluxLimiter("S
 
 ## Assembly pattern
 
-All operators use `internal::addTriplet` + `fromTriplets` (see [Sparse Matrix Assembly](sparse_assembly.md)). **Never** use `coeffRef` in loops over large grids.
+All operators use `internal::stencilMatrix` (see [Sparse Matrix Assembly](sparse_assembly.md)). **Never** use `coeffRef` in loops over large grids.
 
 ## Geometry factors
 
-Every operator is written once, as a sum over the mesh axes. The geometry enters only through the factors from `internal::GridGeometry`, selected by `Domain.Dimension`:
+Every operator is written once, as a sum over the mesh axes. The geometry enters only through the factors from `internal::StaticGeometry`. `internal::withGeometry` selects it once per operator from `Domain.Dimension`:
 
 | Axis | Face area / cell volume | Length per coordinate unit |
 |------|-------------------------|----------------------------|

@@ -351,11 +351,7 @@ namespace CFVTool
 
     std::tuple<SpMat, VectorXd> boundaryCondition1D(const BoundaryCondition &BC)
     {
-        if ((BC.Left.A.size() < 1) || (BC.Left.B.size() < 1) || (BC.Left.C.size() < 1) ||
-            (BC.Right.A.size() < 1) || (BC.Right.B.size() < 1) || (BC.Right.C.size() < 1))
-        {
-            return std::make_tuple(SpMat(), VectorXd());
-        }
+        internal::checkBoundarySizes(internal::GridGeometry(BC.Domain), BC);
 
         const auto Nx = BC.Domain.Dims[0];
         const double dx_1 = BC.Domain.Cellsize.X[0];
@@ -403,6 +399,8 @@ namespace CFVTool
 
     std::tuple<SpMat, VectorXd> boundaryCondition2D(const BoundaryCondition &BC)
     {
+        internal::checkBoundarySizes(internal::GridGeometry(BC.Domain), BC);
+
         const unsigned int Nx = BC.Domain.Dims[0];
         const unsigned int Ny = BC.Domain.Dims[1];
         const int nTotal = static_cast<int>((Nx + 2) * (Ny + 2));
@@ -430,6 +428,8 @@ namespace CFVTool
 
     std::tuple<SpMat, VectorXd> boundaryConditionRadial2D(const BoundaryCondition &BC)
     {
+        internal::checkBoundarySizes(internal::GridGeometry(BC.Domain), BC);
+
         const unsigned int Nx = BC.Domain.Dims[0];
         const unsigned int Ntetta = BC.Domain.Dims[1];
         const int nTotal = static_cast<int>((Nx + 2) * (Ntetta + 2));
@@ -459,6 +459,7 @@ namespace CFVTool
     std::tuple<SpMat, VectorXd> boundaryCondition3D(const BoundaryCondition &BC)
     {
         const internal::GridGeometry g(BC.Domain);
+        internal::checkBoundarySizes(g, BC);
         const int nTotal = static_cast<int>(g.paddedSize());
 
         std::vector<Eigen::Triplet<double>> triplets;
@@ -479,8 +480,9 @@ namespace CFVTool
         const sBC *low[3] = {&BC.Left, &BC.Bottom, &BC.Back};
         const sBC *high[3] = {&BC.Right, &BC.Top, &BC.Front};
 
-        for (int axis = 0; axis < 3; ++axis)
-        {
+        internal::withGeometry(BC.Domain, [&](const auto &g)
+                               { g.forEachAxis([&](auto axis)
+                                               {
             const sBC &lo = *low[axis];
             const sBC &hi = *high[axis];
             const bool periodic = lo.Periodic || hi.Periodic;
@@ -490,7 +492,7 @@ namespace CFVTool
 
             g.forEachCell([&](int i, int j, int k)
                           {
-            if ((axis == 0 ? i : axis == 1 ? j : k) != 0) {
+            if (g.along(axis, i, j, k) != 0) {
                 return;
             }
             // Row and column of this face in the A, B, C arrays.
@@ -522,8 +524,7 @@ namespace CFVTool
             BCRHS[ghostHi] = hi.C(row, col);
             addTriplet(triplets, ghostLo, first, -(lo.B(row, col) / 2.0 + slopeLo));
             addTriplet(triplets, ghostLo, ghostLo, -(lo.B(row, col) / 2.0 - slopeLo));
-            BCRHS[ghostLo] = -lo.C(row, col); });
-        }
+            BCRHS[ghostLo] = -lo.C(row, col); }); }); });
 
         return std::make_tuple(fromTriplets(nTotal, nTotal, triplets), BCRHS);
     }

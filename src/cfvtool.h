@@ -264,7 +264,7 @@ namespace CFVTool
         sBC Front;
     };
 
-    /** @brief Initialize BC structure with zero Robin coefficients for mesh geometry. */
+    /** @brief Boundary conditions of the right size for a mesh, with zero gradient (`A = 1`, `B = C = 0`). */
     BoundaryCondition createBC(const MeshStructure &m);
     BoundaryCondition createBC1D(const MeshStructure &m);
     BoundaryCondition createBC2D(const MeshStructure &m);
@@ -272,7 +272,8 @@ namespace CFVTool
 
     /**
      * @brief Assemble boundary operator \f$\mathbf{M}_{bc}\f$ and RHS \f$\mathbf{b}_{bc}\f$.
-     * @param BC Boundary data (must match mesh dimension).
+     * @param BC Boundary data. Throws `std::invalid_argument` if `A`, `B` or `C` of a side does not
+     *           have one value per boundary face.
      * @return Tuple `(SpMat, VectorXd)` added to total system.
      * @see boundaryCondition1D, boundaryCondition2D, boundaryCondition3D
      */

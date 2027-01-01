@@ -2,6 +2,14 @@ cmake_minimum_required(VERSION 3.14)
 
 project(CFVTool VERSION 1.0.0 LANGUAGES CXX)
 
+# Without a build type GCC and Clang do not optimize, which makes the solver about 25 times slower.
+# Visual Studio and Xcode ignore this variable: use `cmake --build <dir> --config Release`.
+get_property(CFVTOOL_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND NOT CFVTOOL_MULTI_CONFIG AND NOT CMAKE_BUILD_TYPE)
+    message(STATUS "No build type given — using Release")
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
+endif()
+
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/3rdParty/eigen-5.0.0/CMakeLists.txt")
     message(FATAL_ERROR
         "Eigen 5.0.0 not found. Extract 3rdParty/eigen-5.0.0.zip to 3rdParty/eigen-5.0.0/")

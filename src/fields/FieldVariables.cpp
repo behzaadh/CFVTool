@@ -14,8 +14,11 @@
 #include "internal/GridGeometry.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <stdexcept>
+#include <string>
+#include <utility>
 
 namespace CFVTool
 {
@@ -26,6 +29,7 @@ namespace CFVTool
     using internal::GridGeometry;
     using internal::Index;
     using internal::makeFaceVariable;
+    using internal::withGeometry;
 
     CellVariable::CellVariable(const MeshStructure &domain, const MatrixXd &value)
         : Domain(domain), Value(value)
@@ -55,6 +59,7 @@ namespace CFVTool
         {
             throw std::invalid_argument("cellBoundary: expected one value per interior cell");
         }
+        internal::checkBoundarySizes(g, BC);
 
         MatrixXd result = MatrixXd::Zero(g.paddedRows(), g.paddedCols());
         double *out = result.data();
@@ -65,44 +70,44 @@ namespace CFVTool
         const sBC *low[3] = {&BC.Left, &BC.Bottom, &BC.Back};
         const sBC *high[3] = {&BC.Right, &BC.Top, &BC.Front};
 
-        for (int axis = 0; axis < g.rank; ++axis)
-        {
+        withGeometry(BC.Domain, [&](const auto &g)
+                     { g.forEachAxis([&](auto axis)
+                                     {
             const sBC &lo = *low[axis];
             const sBC &hi = *high[axis];
             const bool periodic = lo.Periodic || hi.Periodic;
             const Index span = (g.n[axis] - 1) * g.stride[axis];
 
-            g.forEachCell([&](int i, int j, int k)
-                          {
-            const int q = axis == 0 ? i : axis == 1 ? j : k;
-            // Row and column of this face in the A, B, C arrays.
-            const int row = axis == 0 ? j : i;
-            const int col = axis == 2 ? j : k;
+            g.forEachCell([&](int i, int j, int k) {
+                const int q = g.along(axis, i, j, k);
+                // Row and column of this face in the A, B, C arrays.
+                const int row = axis == 0 ? j : i;
+                const int col = axis == 2 ? j : k;
 
-            if (q == 0) {
-                const Index cell  = g.cell(i, j, k);
-                const Index ghost = cell - g.stride[axis];
-                if (periodic) {
-                    out[ghost] = out[cell + span];
-                } else {
-                    const double slope = lo.A(row, col) / (g.width(axis)[0] * g.scale(axis, i, j));
-                    const double half  = lo.B(row, col) / 2.0;
-                    out[ghost] = (lo.C(row, col) - out[cell] * (half + slope)) / (half - slope);
+                if (q == 0) {
+                    const Index cell  = g.cell(i, j, k);
+                    const Index ghost = cell - g.stride[axis];
+                    if (periodic) {
+                        out[ghost] = out[cell + span];
+                    } else {
+                        const double slope = lo.A(row, col) / (g.width(axis)[0] * g.scale(axis, i, j));
+                        const double half  = lo.B(row, col) / 2.0;
+                        out[ghost] = (lo.C(row, col) - out[cell] * (half + slope)) / (half - slope);
+                    }
                 }
-            }
-            if (q == g.n[axis] - 1) {
-                const Index cell  = g.cell(i, j, k);
-                const Index ghost = cell + g.stride[axis];
-                if (periodic) {
-                    out[ghost] = out[cell - span];
-                } else {
-                    const double slope =
-                        hi.A(row, col) / (g.width(axis)[g.n[axis] + 1] * g.scale(axis, i, j));
-                    const double half = hi.B(row, col) / 2.0;
-                    out[ghost] = (hi.C(row, col) - out[cell] * (half - slope)) / (half + slope);
+                if (q == g.n[axis] - 1) {
+                    const Index cell  = g.cell(i, j, k);
+                    const Index ghost = cell + g.stride[axis];
+                    if (periodic) {
+                        out[ghost] = out[cell - span];
+                    } else {
+                        const double slope =
+                            hi.A(row, col) / (g.width(axis)[g.n[axis] + 1] * g.scale(axis, i, j));
+                        const double half = hi.B(row, col) / 2.0;
+                        out[ghost] = (hi.C(row, col) - out[cell] * (half - slope)) / (half + slope);
+                    }
                 }
-            } });
-        }
+            }); }); });
         return result;
     }
 
@@ -184,13 +189,14 @@ namespace CFVTool
             const double *cells = cellData(g, phi);
 
             FaceVariable result = makeFaceVariable(g, phi.Domain);
-            for (int axis = 0; axis < g.rank; ++axis)
-            {
+            withGeometry(phi.Domain, [&](const auto &g)
+                         { g.forEachAxis([&](auto axis)
+                                         {
                 const VectorXd &w = g.width(axis);
                 double *out = faceComponent(result, axis).data();
-                g.forEachFace(axis, [&](Index f, Index lo, Index hi, int q, int, int)
-                              { out[f] = pair(cells[lo], cells[hi], w[q], w[q + 1]); });
-            }
+                g.forEachFace(axis, [&](Index f, Index lo, Index hi, int q, int, int) {
+                    out[f] = pair(cells[lo], cells[hi], w[q], w[q + 1]);
+                }); }); });
             return result;
         }
 
@@ -202,13 +208,14 @@ namespace CFVTool
             const double *cells = cellData(g, phi);
 
             FaceVariable result = makeFaceVariable(g, phi.Domain);
-            for (int axis = 0; axis < g.rank; ++axis)
-            {
+            withGeometry(phi.Domain, [&](const auto &g)
+                         { g.forEachAxis([&](auto axis)
+                                         {
                 const double *velocity = faceData(g, u, axis);
                 double *out = faceComponent(result, axis).data();
-                g.forEachFace(axis, [&](Index f, Index lo, Index hi, int q, int, int)
-                              { out[f] = value(cells, lo, hi, q, g.n[axis], velocity[f], g.width(axis)); });
-            }
+                g.forEachFace(axis, [&](Index f, Index lo, Index hi, int q, int, int) {
+                    out[f] = value(cells, lo, hi, q, g.n[axis], velocity[f], g.width(axis));
+                }); }); });
             return result;
         }
 
@@ -224,78 +231,55 @@ namespace CFVTool
 
     FluxLimiter fluxLimiter(const std::string &name)
     {
-        auto superbee = [](double r)
+        static const std::pair<const char *, double (*)(double)> limiters[] = {
+            {"SUPERBEE", [](double r)
+             { return std::max(0.0, std::max(std::min(2.0 * r, 1.0), std::min(r, 2.0))); }},
+            {"MinMod", [](double r)
+             { return (r > 0.0) ? std::min(r, 1.0) : 0.0; }},
+            {"VanLeer", [](double r)
+             { return (r + std::fabs(r)) / (1.0 + std::fabs(r)); }},
+            {"VanAlbada1", [](double r)
+             { return (r + r * r) / (1.0 + r * r); }},
+            {"VanAlbada2", [](double r)
+             { return 2.0 * r / (1.0 + r * r); }},
+            {"MUSCL", [](double r)
+             { return std::max(0.0, std::min(2.0 * r, std::min(0.5 * (1.0 + r), 2.0))); }},
+            {"Koren", [](double r)
+             { return std::max(0.0, std::min(2.0 * r, std::min((1.0 + 2.0 * r) / 3.0, 2.0))); }},
+            {"QUICK", [](double r)
+             { return std::max(0.0, std::min(2.0, std::min(2.0 * r, (3.0 + r) / 4.0))); }},
+            {"UMIST", [](double r)
+             {
+                 return std::max(0.0, std::min(2.0, std::min(2.0 * r, std::min((1.0 + 3.0 * r) / 4.0, (3.0 + r) / 4.0))));
+             }},
+            {"Osher", [](double r)
+             { return std::max(0.0, std::min(r, 1.5)); }},
+            {"Sweby", [](double r)
+             { return std::max(0.0, std::max(std::min(1.5 * r, 1.0), std::min(r, 1.5))); }},
+            {"CHARM", [](double r)
+             { return (r > 0.0) ? r * (3.0 * r + 1.0) / ((r + 1.0) * (r + 1.0)) : 0.0; }},
+            {"HCUS", [](double r)
+             { return 1.5 * (r + std::fabs(r)) / (r + 2.0); }},
+            {"HQUICK", [](double r)
+             { return 2.0 * (r + std::fabs(r)) / (r + 3.0); }}};
+
+        // Upper and lower case are the same, as in MATLAB.
+        const auto lower = [](std::string text)
         {
-            return std::max(0.0, std::max(std::min(2.0 * r, 1.0), std::min(r, 2.0)));
+            std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c)
+                           { return static_cast<char>(std::tolower(c)); });
+            return text;
         };
-        if (name == "MinMod")
+        std::string known;
+        for (const auto &[limiter, psi] : limiters)
         {
-            return [](double r)
-            { return (r > 0.0) ? std::min(r, 1.0) : 0.0; };
-        }
-        if (name == "VanLeer")
-        {
-            return [](double r)
-            { return (r + std::fabs(r)) / (1.0 + std::fabs(r)); };
-        }
-        if (name == "VanAlbada1")
-        {
-            return [](double r)
-            { return (r + r * r) / (1.0 + r * r); };
-        }
-        if (name == "VanAlbada2")
-        {
-            return [](double r)
-            { return 2.0 * r / (1.0 + r * r); };
-        }
-        if (name == "MUSCL")
-        {
-            return [](double r)
-            { return std::max(0.0, std::min(2.0 * r, std::min(0.5 * (1.0 + r), 2.0))); };
-        }
-        if (name == "Koren")
-        {
-            return [](double r)
-            { return std::max(0.0, std::min(2.0 * r, std::min((1.0 + 2.0 * r) / 3.0, 2.0))); };
-        }
-        if (name == "QUICK")
-        {
-            return [](double r)
-            { return std::max(0.0, std::min(2.0, std::min(2.0 * r, (3.0 + r) / 4.0))); };
-        }
-        if (name == "UMIST")
-        {
-            return [](double r)
+            if (lower(name) == lower(limiter))
             {
-                return std::max(0.0, std::min(2.0, std::min(2.0 * r, std::min((1.0 + 3.0 * r) / 4.0, (3.0 + r) / 4.0))));
-            };
+                return psi;
+            }
+            known += std::string(known.empty() ? "" : ", ") + limiter;
         }
-        if (name == "Osher")
-        {
-            return [](double r)
-            { return std::max(0.0, std::min(r, 1.5)); };
-        }
-        if (name == "Sweby")
-        {
-            return [](double r)
-            { return std::max(0.0, std::max(std::min(1.5 * r, 1.0), std::min(r, 1.5))); };
-        }
-        if (name == "CHARM")
-        {
-            return [](double r)
-            { return (r > 0.0) ? r * (3.0 * r + 1.0) / ((r + 1.0) * (r + 1.0)) : 0.0; };
-        }
-        if (name == "HCUS")
-        {
-            return [](double r)
-            { return 1.5 * (r + std::fabs(r)) / (r + 2.0); };
-        }
-        if (name == "HQUICK")
-        {
-            return [](double r)
-            { return 2.0 * (r + std::fabs(r)) / (r + 3.0); };
-        }
-        return superbee;
+        throw std::invalid_argument("fluxLimiter: unknown limiter \"" + name + "\". Available: " + known);
     }
 
     FaceVariable arithmeticMean(const CellVariable &phi)
@@ -347,8 +331,9 @@ namespace CFVTool
         const GridGeometry g(mesh);
         MatrixXd volume(g.interiorRows(), g.interiorCols());
         double *out = volume.data();
-        g.forEachCell([&](int i, int j, int k)
-                      { out[g.interior(i, j, k)] = g.volume(i, j, k); });
+        withGeometry(mesh, [&](const auto &g)
+                     { g.forEachCell([&](int i, int j, int k)
+                                     { out[g.interior(i, j, k)] = g.volume(i, j, k); }); });
         return createCellVariable(mesh, volume);
     }
 
@@ -357,8 +342,9 @@ namespace CFVTool
         const GridGeometry g(phi.Domain);
         const double *cells = cellData(g, phi);
         double sum = 0.0;
-        g.forEachCell([&](int i, int j, int k)
-                      { sum += g.volume(i, j, k) * cells[g.cell(i, j, k)]; });
+        withGeometry(phi.Domain, [&](const auto &g)
+                     { g.forEachCell([&](int i, int j, int k)
+                                     { sum += g.volume(i, j, k) * cells[g.cell(i, j, k)]; }); });
         return sum;
     }
 

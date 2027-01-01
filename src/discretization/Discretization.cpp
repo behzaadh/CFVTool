@@ -4,8 +4,8 @@
  *
  * @details
  * Each operator loops over the interior cells and the mesh axes once. The geometry enters
- * only through `internal::GridGeometry`, so all meshes share one implementation. Formulas
- * match the MATLAB FVTool reference in `matlab/Discretization/` and `matlab/Calculus/`.
+ * only through `internal::StaticGeometry`, so all meshes share one implementation that is
+ * compiled separately for each coordinate system. Formulas match the MATLAB FVTool reference in `matlab/Discretization/` and `matlab/Calculus/`.
  *
  * Chapter: @ref discretization_operators.
  */
@@ -17,7 +17,8 @@
 #include "internal/SparseAssembly.hpp"
 
 #include <algorithm>
-#include <vector>
+#include <array>
+#include <type_traits>
 
 namespace CFVTool
 {
@@ -30,6 +31,7 @@ namespace CFVTool
         using internal::faceData;
         using internal::GridGeometry;
         using internal::makeFaceVariable;
+        using internal::withGeometry;
 
         /** @brief Matrix coefficients of one cell along one axis. */
         struct Coefficients
@@ -44,45 +46,39 @@ namespace CFVTool
         template <typename F>
         SpMat assembleFluxOperator(const FaceVariable &faceField, F coefficients)
         {
-            const GridGeometry g(faceField.Domain);
-            const double *face[3] = {nullptr, nullptr, nullptr};
-            for (int axis = 0; axis < g.rank; ++axis)
-            {
-                face[axis] = faceData(g, faceField, axis);
-            }
+            return withGeometry(faceField.Domain, [&](const auto &g)
+                                {
+                // The stencil in order of increasing index, for example z-, y-, x-, P, x+, y+, z+.
+                constexpr int center = std::decay_t<decltype(g)>::rank;
+                constexpr int points = std::decay_t<decltype(g)>::stencilSize;
 
-            std::vector<Eigen::Triplet<double>> triplets;
-            triplets.reserve((2 * g.rank + 1) * g.interiorSize());
+                const double *face[3] = {nullptr, nullptr, nullptr};
+                std::array<Eigen::Index, points> offsets{};
+                g.forEachAxis([&](auto axis) {
+                    face[axis] = faceData(g, faceField, axis);
+                    offsets[center - 1 - axis] = -g.stride[axis];
+                    offsets[center + 1 + axis] = g.stride[axis];
+                });
 
-            g.forEachCell([&](int i, int j, int k)
-                          {
-        double diagonal = 0.0;
-        for (int axis = 0; axis < g.rank; ++axis) {
-            const AxisStencil  s = g.stencil(axis, i, j, k);
-            const Coefficients c = coefficients(s, face[axis][s.faceLo], face[axis][s.faceHi]);
-            internal::addTriplet(triplets, s.P, s.lo, c.lo);
-            internal::addTriplet(triplets, s.P, s.hi, c.hi);
-            diagonal += c.P;
-        }
-        const auto row = g.cell(i, j, k);
-        internal::addTriplet(triplets, row, row, diagonal); });
-
-            const int size = static_cast<int>(g.paddedSize());
-            return internal::fromTriplets(size, size, triplets);
+                return internal::stencilMatrix(g, offsets, [&](int i, int j, int k) {
+                    std::array<double, points> row{};
+                    g.forEachAxis([&](auto axis) {
+                        const AxisStencil s = g.stencil(axis, i, j, k);
+                        const Coefficients c = coefficients(s, face[axis][s.faceLo], face[axis][s.faceHi]);
+                        row[center - 1 - axis] = c.lo;
+                        row[center + 1 + axis] = c.hi;
+                        row[center] += c.P;
+                    });
+                    return row;
+                }); });
         }
 
         /** @brief Diagonal matrix with `value(paddedIndex)` in the interior rows. */
         template <typename F>
         SpMat interiorDiagonal(const GridGeometry &g, F value)
         {
-            std::vector<Eigen::Triplet<double>> triplets;
-            triplets.reserve(g.interiorSize());
-            g.forEachCell([&](int i, int j, int k)
-                          {
-        const auto row = g.cell(i, j, k);
-        internal::addTriplet(triplets, row, row, value(row)); });
-            const int size = static_cast<int>(g.paddedSize());
-            return internal::fromTriplets(size, size, triplets);
+            return internal::stencilMatrix(g, std::array<Eigen::Index, 1>{{0}}, [&](int i, int j, int k)
+                                           { return std::array<double, 1>{{value(g.cell(i, j, k))}}; });
         }
 
         /** @brief Vector with `value(paddedIndex)` in the interior rows and zero in the ghost rows. */
@@ -147,14 +143,15 @@ namespace CFVTool
         const FluxLimiter FL = fluxLimiter(limiter);
 
         FaceVariable flux = makeFaceVariable(g, u.Domain);
-        for (int axis = 0; axis < g.rank; ++axis)
-        {
+        withGeometry(u.Domain, [&](const auto &g)
+                     { g.forEachAxis([&](auto axis)
+                                     {
             const double *velocity = faceData(g, u, axis);
             double *out = faceComponent(flux, axis).data();
-            g.forEachFace(axis, [&](Eigen::Index f, Eigen::Index lo, Eigen::Index hi, int q, int, int)
-                          { out[f] = velocity[f] * internal::tvdCorrection(cells, lo, hi, q, g.n[axis], velocity[f],
-                                                                           g.width(axis), FL); });
-        }
+            g.forEachFace(axis, [&](Eigen::Index f, Eigen::Index lo, Eigen::Index hi, int q, int, int) {
+                out[f] = velocity[f] * internal::tvdCorrection(cells, lo, hi, q, g.n[axis], velocity[f],
+                                                               g.width(axis), FL);
+            }); }); });
         return -divergenceTerm(flux);
     }
 
@@ -219,47 +216,48 @@ namespace CFVTool
         const double *cells = cellData(g, phi);
 
         FaceVariable grad = makeFaceVariable(g, phi.Domain);
-        for (int axis = 0; axis < g.rank; ++axis)
-        {
+        withGeometry(phi.Domain, [&](const auto &g)
+                     { g.forEachAxis([&](auto axis)
+                                     {
             const VectorXd &w = g.width(axis);
             double *out = faceComponent(grad, axis).data();
-            g.forEachFace(axis, [&](Eigen::Index f, Eigen::Index lo, Eigen::Index hi, int q, int i, int j)
-                          { out[f] = (cells[hi] - cells[lo]) / (g.scale(axis, i, j) * 0.5 * (w[q] + w[q + 1])); });
-        }
+            g.forEachFace(axis, [&](Eigen::Index f, Eigen::Index lo, Eigen::Index hi, int q, int i, int j) {
+                out[f] = (cells[hi] - cells[lo]) / (g.scale(axis, i, j) * 0.5 * (w[q] + w[q + 1]));
+            }); }); });
         return grad;
     }
 
     CellVector gradientCellTerm(const CellVariable &phi)
     {
-        const GridGeometry g(phi.Domain);
         const FaceVariable atFaces = linearMean(phi);
 
         CellVector grad = createCellVector(phi.Domain, 0.0);
         MatrixXd *out[3] = {&grad.Xvalue, &grad.Yvalue, &grad.Zvalue};
-        for (int axis = 0; axis < g.rank; ++axis)
-        {
+        withGeometry(phi.Domain, [&](const auto &g)
+                     { g.forEachAxis([&](auto axis)
+                                     {
             const double *face = faceData(g, atFaces, axis);
-            g.forEachCell([&](int i, int j, int k)
-                          {
-            const AxisStencil s = g.stencil(axis, i, j, k);
-            out[axis]->data()[g.interior(i, j, k)] = (face[s.faceHi] - face[s.faceLo]) / (s.scale * s.wP); });
-        }
+            double *values = out[axis]->data();
+            g.forEachCell([&](int i, int j, int k) {
+                const AxisStencil s = g.stencil(axis, i, j, k);
+                values[g.interior(i, j, k)] = (face[s.faceHi] - face[s.faceLo]) / (s.scale * s.wP);
+            }); }); });
         return grad;
     }
 
     VectorXd divergenceTerm(const FaceVariable &F)
     {
-        const GridGeometry g(F.Domain);
-        VectorXd rhs = VectorXd::Zero(g.paddedSize());
-        for (int axis = 0; axis < g.rank; ++axis)
-        {
-            const double *flux = faceData(g, F, axis);
-            g.forEachCell([&](int i, int j, int k)
-                          {
-            const AxisStencil s = g.stencil(axis, i, j, k);
-            rhs(s.P) += s.areaHi * flux[s.faceHi] - s.areaLo * flux[s.faceLo]; });
-        }
-        return rhs;
+        return withGeometry(F.Domain, [&](const auto &g)
+                            {
+            VectorXd rhs = VectorXd::Zero(g.paddedSize());
+            g.forEachAxis([&](auto axis) {
+                const double *flux = faceData(g, F, axis);
+                g.forEachCell([&](int i, int j, int k) {
+                    const AxisStencil s = g.stencil(axis, i, j, k);
+                    rhs(s.P) += s.areaHi * flux[s.faceHi] - s.areaLo * flux[s.faceLo];
+                });
+            });
+            return rhs; });
     }
 
     CellVariable ddtTerm(const CellVariable &phi, const CellVariable &phi_old, double dt,

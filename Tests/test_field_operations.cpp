@@ -189,13 +189,13 @@ TEST(DomainIntegral, DivergenceOfAFluxWithClosedBoundariesIntegratesToZero)
         SCOPED_TRACE(c.name);
         const internal::GridGeometry g(c.mesh);
         auto F = scrambledFaces(c.mesh, -1.0, 1.0);
-        for (int axis = 0; axis < g.rank; ++axis)
-        {
+        internal::withGeometry(c.mesh, [&](const auto &g)
+                               { g.forEachAxis([&](auto axis)
+                                               {
             double *f = internal::faceComponent(F, axis).data();
-            g.forEachFace(axis, [&](Eigen::Index face, Eigen::Index, Eigen::Index, int q, int, int)
-                          {
-                if (q == 0 || q == g.n[axis]) f[face] = 0.0; });
-        }
+            g.forEachFace(axis, [&](Eigen::Index face, Eigen::Index, Eigen::Index, int q, int, int) {
+                if (q == 0 || q == g.n[axis]) f[face] = 0.0;
+            }); }); });
         const VectorXd div = divergenceTerm(F);
         EXPECT_GT(div.cwiseAbs().maxCoeff(), 0.1);
         EXPECT_NEAR(domainInt(CellVariable(c.mesh, MatrixXd::Map(div.data(), g.paddedRows(), g.paddedCols()))),
@@ -210,9 +210,9 @@ TEST(GradientCellTerm, IsExactForALinearFieldOnNonUniformMeshes)
 {
     for (const auto &c : allMeshes())
     {
-        const internal::GridGeometry g(c.mesh);
-        for (int axis = 0; axis < g.rank; ++axis)
-        {
+        internal::withGeometry(c.mesh, [&](const auto &g)
+                               { g.forEachAxis([&](auto axis)
+                                               {
             SCOPED_TRACE(c.name + " axis " + std::to_string(axis));
             // phi = coordinate along the axis, ghosts included.
             const VectorXd &w = g.width(axis);
@@ -233,8 +233,7 @@ TEST(GradientCellTerm, IsExactForALinearFieldOnNonUniformMeshes)
                 for (int other = 0; other < g.rank; ++other) {
                     const double expected = other == axis ? 1.0 / g.scale(axis, i, j) : 0.0;
                     EXPECT_NEAR(parts[other]->data()[g.interior(i, j, k)], expected, 1e-12);
-                } });
-        }
+                } }); }); });
     }
 }
 

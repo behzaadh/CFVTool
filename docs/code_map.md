@@ -20,6 +20,8 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `physics/FluidProperties.hpp` (optional) | [cfvtool_fluid_properties](../src/physics/FluidProperties.hpp) | — |
 | `visualization/VtuWriter.hpp` | [cfvtool_visualization](../src/visualization/VtuWriter.hpp) | [Visualization with VTK XML](visualization.md) |
 | `internal/GridIndex.hpp` | — | [Mesh and Indexing](mesh_and_indexing.md) |
+| `internal/GridGeometry.hpp` | — | [Discretization Operators](discretization_operators.md) |
+| `internal/PowerSum.hpp` (optional) | — | — |
 | `internal/SparseAssembly.hpp` | — | [Sparse Matrix Assembly](sparse_assembly.md) |
 
 ## Implementation files
@@ -62,8 +64,8 @@ cfvtool.cpp          MeshStructure  (geometry, metrics)
 1. **Ghost cells** — One layer around the domain; same size as interior stencil width.
 2. **Face staggering** — `FaceVariable` holds $D_f$, $u_f$; `CellVariable` holds $\phi_P$.
 3. **Additive assembly** — Operators are sparse matrices summed with Eigen `operator+`.
-4. **Triplet build** — No per-coefficient `coeffRef` in loops ([Sparse Matrix Assembly](sparse_assembly.md)).
-5. **Geometry dispatch** — `Dimension` constant selects metric factors in diffusion/BC.
+4. **Direct and triplet build** — No per-coefficient `coeffRef` in loops ([Sparse Matrix Assembly](sparse_assembly.md)).
+5. **Geometry dispatch** — `withGeometry` tests `Dimension` once per operator. The loops inside are compiled separately for each coordinate system, without tests of geometry or axis.
 
 ## MATLAB correspondence
 

@@ -131,6 +131,7 @@ namespace CFVTool
      * @brief Return a flux-limiter functor by name.
      * @param name `SUPERBEE` (default), `MinMod`, `VanLeer`, `VanAlbada1/2`,
      *             `MUSCL`, `Koren`, `QUICK`, `UMIST`, `CHARM`, `HCUS`, `HQUICK`, `Osher`, `Sweby`.
+     *             Upper and lower case are the same. Throws `std::invalid_argument` for other names.
      */
     FluxLimiter fluxLimiter(const std::string &name = "SUPERBEE");
 
@@ -169,7 +170,7 @@ namespace CFVTool
     /** @brief Extract interior cells without ghost layer. */
     MatrixXd interiorValues(const CellVariable &phi);
 
-    /** @brief Volume of every cell, with zero-gradient ghosts. See `GridGeometry::volume`. */
+    /** @brief Volume of every cell, with zero-gradient ghosts. See `StaticGeometry::volume`. */
     CellVariable cellVolume(const MeshStructure &mesh);
 
     /** @brief Integral of a cell field over the domain (sum of value times cell volume). */

@@ -9,9 +9,11 @@ CFVTool is a C++ port of the MATLAB [FVTool](https://github.com/FiniteVolumeTran
 
 ```bash
 cmake -B build -S .
-cmake --build build
-ctest --test-dir build
+cmake --build build --config Release
+ctest --test-dir build -C Release
 ```
+
+This builds the optimized Release version. For debugging, configure with `-DCMAKE_BUILD_TYPE=Debug` or, with Visual Studio, use `--config Debug`. That version also checks array indices, but the solver is much slower.
 
 ## Running tests
 

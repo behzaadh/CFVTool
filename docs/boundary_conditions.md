@@ -18,7 +18,17 @@ $$
 
 Each boundary (`Left`, `Right`, `Top`, `Bottom`, `Back`, `Front`) holds matrices `A`, `B`, `C` with one row per tangential index (e.g. $N_y$ rows on a 2D left edge). `Periodic` toggles periodic coupling.
 
-`createBC(mesh)` initializes $A=B=C=0$. You set coefficients before calling `boundaryCondition`.
+`createBC(mesh)` creates these arrays in the right size and sets zero gradient on every side ($A=1$, $B=C=0$). You change the coefficients before calling `boundaryCondition`.
+
+Each array needs one value per boundary face:
+
+| Sides | 1D | 2D | 3D |
+|-------|----|----|----|
+| `Left`, `Right` | $1\times 1$ | $N_y\times 1$ | $N_y\times N_z$ |
+| `Bottom`, `Top` | — | $N_x\times 1$ | $N_x\times N_z$ |
+| `Back`, `Front` | — | — | $N_x\times N_y$ |
+
+`boundaryCondition` and `cellBoundary` throw `std::invalid_argument` for any other size, also on periodic sides. To give a whole side one value, use `BC.Left.C.setConstant(1.0)`, which keeps the size.
 
 ## Dirichlet example (1D)
 

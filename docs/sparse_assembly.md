@@ -2,6 +2,21 @@
 
 CFVTool builds every operator as an `Eigen::SparseMatrix<double>` (`SpMat`). Internal helpers live in `src/internal/SparseAssembly.hpp`.
 
+There are two ways to build a matrix:
+
+- **`stencilMatrix`** for the operators (diffusion, convection, transient and source terms). Every row has the same known pattern.
+- **Triplets** for boundary conditions and block systems, where the pattern is irregular.
+
+## stencilMatrix
+
+An operator in $d$ dimensions couples a cell to its $2d$ neighbours, so each interior row has $2d+1$ entries at fixed distances from the diagonal. Both are known from the mesh type at compile time. `stencilMatrix` uses this to write the compressed matrix without sorting:
+
+1. Compute the $2d+1$ coefficients of every cell and count the entries per column.
+2. Turn the counts into column start positions.
+3. Write each coefficient to its final place.
+
+Exact zeros are left out, as with triplets.
+
 ## Why triplets?
 
 Random insertion with `M.coeffRef(i,j) = v` reallocates frequently and is $O(N^2)$ on large grids. The standard pattern:
@@ -11,7 +26,7 @@ Random insertion with `M.coeffRef(i,j) = v` reallocates frequently and is $O(N^2
 3. `addTriplet(triplets, row, col, value)` for each stencil link
 4. `fromTriplets(nRows, nCols, triplets)` → single `setFromTriplets`
 
-Duplicate $(i,j)$ entries are **summed** by Eigen (used for diagonal contributions from multiple directions).
+Duplicate $(i,j)$ entries are **summed** by Eigen.
 
 ## addTriplet
 

@@ -39,7 +39,7 @@ $$
 ### Part II — Discretization and solution
 
 6. [Discretization Operators](discretization_operators.md) — stencil formulas for each term
-7. [Sparse Matrix Assembly](sparse_assembly.md) — triplet pattern used in all `src/` modules
+7. [Sparse Matrix Assembly](sparse_assembly.md) — how the matrices are built
 8. [Solvers and End-to-End Pipeline](solvers_and_pipeline.md) — end-to-end workflow and examples
 
 ### Part III — Practice
@@ -58,7 +58,7 @@ $$
 | `src/discretization/` | PDE operators | [cfvtool_discretization](../src/discretization/Discretization.hpp) |
 | `src/solvers/` | Linear solve | [cfvtool_solvers](../src/solvers/SolvePDE.hpp) |
 | `src/visualization/` | VTU writer | [cfvtool_visualization](../src/visualization/VtuWriter.hpp) |
-| `src/internal/` | Indexing + triplets | (internal helpers) |
+| `src/internal/` | Indexing, metric factors and matrix assembly | (internal helpers) |
 
 See also [Source code map](code_map.md) for file-to-concept mapping.
 
