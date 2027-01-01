@@ -41,11 +41,11 @@ namespace CFVTool
          * @brief Append one stencil coefficient; skips exact zero.
          */
         inline void addTriplet(std::vector<Eigen::Triplet<double>> &t,
-                               int row, int col, double value)
+                               Eigen::Index row, Eigen::Index col, double value)
         {
             if (value != 0.0)
             {
-                t.emplace_back(row, col, value);
+                t.emplace_back(static_cast<int>(row), static_cast<int>(col), value);
             }
         }
 

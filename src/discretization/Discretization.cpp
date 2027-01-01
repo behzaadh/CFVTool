@@ -18,7 +18,6 @@
 
 #include <algorithm>
 #include <array>
-#include <type_traits>
 
 namespace CFVTool
 {
@@ -39,6 +38,35 @@ namespace CFVTool
             double lo, P, hi;
         };
 
+        /** @brief `assembleFluxOperator` for a coordinate system known at compile time. */
+        template <typename Geometry, typename F>
+        SpMat fluxMatrix(const Geometry &g, const FaceVariable &faceField, const F &coefficients)
+        {
+            // The stencil in order of increasing index, for example z-, y-, x-, P, x+, y+, z+.
+            static constexpr int center = Geometry::rank;
+            using Row = std::array<double, Geometry::stencilSize>;
+
+            const double *face[3] = {nullptr, nullptr, nullptr};
+            std::array<Eigen::Index, Geometry::stencilSize> offsets{};
+            g.forEachAxis([&](auto axis)
+                          {
+                face[axis] = faceData(g, faceField, axis);
+                offsets[center - 1 - axis] = -g.stride[axis];
+                offsets[center + 1 + axis] = g.stride[axis]; });
+
+            return internal::stencilMatrix(g, offsets, [&](int i, int j, int k)
+                                           {
+                Row row{};
+                g.forEachAxis([&](auto axis) {
+                    const AxisStencil s = g.stencil(axis, i, j, k);
+                    const Coefficients c = coefficients(s, face[axis][s.faceLo], face[axis][s.faceHi]);
+                    row[center - 1 - axis] = c.lo;
+                    row[center + 1 + axis] = c.hi;
+                    row[center] += c.P;
+                });
+                return row; });
+        }
+
         /**
          * @brief Assemble a matrix from per-axis coefficients.
          * @param coefficients Called as `coefficients(stencil, faceValueLo, faceValueHi)`.
@@ -47,30 +75,7 @@ namespace CFVTool
         SpMat assembleFluxOperator(const FaceVariable &faceField, F coefficients)
         {
             return withGeometry(faceField.Domain, [&](const auto &g)
-                                {
-                // The stencil in order of increasing index, for example z-, y-, x-, P, x+, y+, z+.
-                constexpr int center = std::decay_t<decltype(g)>::rank;
-                constexpr int points = std::decay_t<decltype(g)>::stencilSize;
-
-                const double *face[3] = {nullptr, nullptr, nullptr};
-                std::array<Eigen::Index, points> offsets{};
-                g.forEachAxis([&](auto axis) {
-                    face[axis] = faceData(g, faceField, axis);
-                    offsets[center - 1 - axis] = -g.stride[axis];
-                    offsets[center + 1 + axis] = g.stride[axis];
-                });
-
-                return internal::stencilMatrix(g, offsets, [&](int i, int j, int k) {
-                    std::array<double, points> row{};
-                    g.forEachAxis([&](auto axis) {
-                        const AxisStencil s = g.stencil(axis, i, j, k);
-                        const Coefficients c = coefficients(s, face[axis][s.faceLo], face[axis][s.faceHi]);
-                        row[center - 1 - axis] = c.lo;
-                        row[center + 1 + axis] = c.hi;
-                        row[center] += c.P;
-                    });
-                    return row;
-                }); });
+                                { return fluxMatrix(g, faceField, coefficients); });
         }
 
         /** @brief Diagonal matrix with `value(paddedIndex)` in the interior rows. */

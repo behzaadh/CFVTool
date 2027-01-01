@@ -223,7 +223,7 @@ namespace CFVTool
         // Chemical potential of the ideal gas at 1 atm: DIPPR heat capacity, enthalpy of formation
         // and absolute entropy at 298.15 K.
         constexpr double T0 = 298.15, p0 = 101325.0, h0 = -393510.0, s0 = 213.677;
-        constexpr double c1 = 29.37, c2 = 34.54, c3 = 1428.0, c4 = 26.4, c5 = 588.0; // [J/mol/K], [K]
+        static constexpr double c1 = 29.37, c2 = 34.54, c3 = 1428.0, c4 = 26.4, c5 = 588.0; // [J/mol/K], [K]
         const auto enthalpy = [](double t)
         { return c1 * t + c2 * c3 / std::tanh(c3 / t) - c4 * c5 * std::tanh(c5 / t); };
         const auto entropy = [](double t)
@@ -366,8 +366,8 @@ namespace CFVTool
 
     double JacobsenStewart_N2(double p, double T)
     {
-        constexpr double R = 0.0820562, lambda = 0.0056; // [L atm/mol/K], [L^2/mol^2]
-        constexpr double rhoMax = 45.0;                  // [mol/L]
+        static constexpr double R = 0.0820562, lambda = 0.0056; // [L atm/mol/K], [L^2/mol^2]
+        constexpr double rhoMax = 45.0;                         // [mol/L]
         const double t1 = 1.0 / T, t2 = t1 * t1, t3 = t2 * t1, t4 = t2 * t2;
         // p = sum c_k rho^k + exp(-lambda rho^2) sum e_k rho^k, in atm and mol/L
         const double c[] = {

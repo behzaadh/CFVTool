@@ -1,7 +1,10 @@
 {
     "version": "2.0.0",
-    // On Windows, use the CMake, Ninja and MinGW that ship with Qt.
-    // Adjust these paths if Qt is installed elsewhere.
+    // Build and test with MinGW or MSVC, each in Release and Debug. Every combination has its own
+    // folder, build-<compiler>-<type>, so they do not disturb each other.
+    //
+    // CMake, Ninja and MinGW are the ones that ship with Qt. Adjust these paths if Qt is installed
+    // elsewhere. MSVC is found by .vscode/msvc.cmd; it needs Visual Studio or its Build Tools.
     "windows": {
         "options": {
             "cwd": "${workspaceFolder}",
@@ -16,53 +19,117 @@
     },
     "tasks": [
         {
-            "label": "Configure (Release)",
+            "label": "Configure (MinGW Release)",
             "type": "shell",
             "command": "cmake",
-            "args": ["-S", ".", "-B", "build-release", "-DCMAKE_BUILD_TYPE=Release"],
+            "args": ["-S", ".", "-B", "build-mingw-release", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=g++"],
             "problemMatcher": [],
             "hide": true
         },
         {
-            "label": "Configure (Debug)",
+            "label": "Build (MinGW Release)",
             "type": "shell",
             "command": "cmake",
-            "args": ["-S", ".", "-B", "build-debug", "-DCMAKE_BUILD_TYPE=Debug"],
-            "problemMatcher": [],
-            "hide": true
-        },
-        {
-            "label": "Build project (Release)",
-            "type": "shell",
-            "command": "cmake",
-            "args": ["--build", "build-release", "--config", "Release", "--parallel", "4"],
-            "dependsOn": "Configure (Release)",
+            "args": ["--build", "build-mingw-release", "--parallel", "4"],
+            "dependsOn": "Configure (MinGW Release)",
             "group": {
                 "kind": "build",
                 "isDefault": true
             },
-            "problemMatcher": ["$gcc", "$msCompile"]
+            "problemMatcher": "$gcc"
         },
         {
-            "label": "Build project (Debug)",
-            "type": "shell",
-            "command": "cmake",
-            "args": ["--build", "build-debug", "--config", "Debug", "--parallel", "4"],
-            "dependsOn": "Configure (Debug)",
-            "group": "build",
-            "problemMatcher": ["$gcc", "$msCompile"]
-        },
-        {
-            "label": "Run tests",
-            "detail": "Build Release, then run the Google Test (unit) suite",
+            "label": "Run tests (MinGW Release)",
+            "detail": "Build Release with MinGW, then run the Google Test (unit) suite",
             "type": "shell",
             "command": "ctest",
-            "args": ["--test-dir", "build-release", "-C", "Release", "-L", "unit", "--output-on-failure"],
-            "dependsOn": "Build project (Release)",
+            "args": ["--test-dir", "build-mingw-release", "-L", "unit", "--output-on-failure"],
+            "dependsOn": "Build (MinGW Release)",
             "group": {
                 "kind": "test",
                 "isDefault": true
             },
+            "problemMatcher": []
+        },
+        {
+            "label": "Configure (MinGW Debug)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["-S", ".", "-B", "build-mingw-debug", "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_CXX_COMPILER=g++"],
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "Build (MinGW Debug)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["--build", "build-mingw-debug", "--parallel", "4"],
+            "dependsOn": "Configure (MinGW Debug)",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Run tests (MinGW Debug)",
+            "detail": "Build Debug with MinGW, then run the Google Test (unit) suite",
+            "type": "shell",
+            "command": "ctest",
+            "args": ["--test-dir", "build-mingw-debug", "-L", "unit", "--output-on-failure"],
+            "dependsOn": "Build (MinGW Debug)",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Configure (MSVC Release)",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["cmake", "-S", ".", "-B", "build-msvc-release", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=cl"],
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "Build (MSVC Release)",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["cmake", "--build", "build-msvc-release", "--parallel", "4"],
+            "dependsOn": "Configure (MSVC Release)",
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Run tests (MSVC Release)",
+            "detail": "Build Release with MSVC, then run the Google Test (unit) suite",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["ctest", "--test-dir", "build-msvc-release", "-L", "unit", "--output-on-failure"],
+            "dependsOn": "Build (MSVC Release)",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Configure (MSVC Debug)",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["cmake", "-S", ".", "-B", "build-msvc-debug", "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_CXX_COMPILER=cl"],
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "Build (MSVC Debug)",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["cmake", "--build", "build-msvc-debug", "--parallel", "4"],
+            "dependsOn": "Configure (MSVC Debug)",
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Run tests (MSVC Debug)",
+            "detail": "Build Debug with MSVC, then run the Google Test (unit) suite",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/msvc.cmd",
+            "args": ["ctest", "--test-dir", "build-msvc-debug", "-L", "unit", "--output-on-failure"],
+            "dependsOn": "Build (MSVC Debug)",
+            "group": "test",
             "problemMatcher": []
         }
     ]
