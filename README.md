@@ -62,7 +62,7 @@ build\Examples\Release\qt_graphs_diffusion_1d.exe   # open interactive window
 
 | `QtPlotStyle` | Use |
 |---------------|-----|
-| `Auto` | Line plot if 1D, else 3D surface of \(\phi(x,y)\) |
+| `Auto` | Line plot if 1D, else 3D surface of $\phi(x,y)$ |
 | `Line1D` | Force Qt Graphs `LineSeries` |
 | `Surface2D` | Force `Q3DSurface` height map |
 

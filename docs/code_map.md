@@ -60,7 +60,7 @@ cfvtool.cpp          MeshStructure  (geometry, metrics)
 ## Key design choices
 
 1. **Ghost cells** — One layer around the domain; same size as interior stencil width.
-2. **Face staggering** — `FaceVariable` holds \(D_f\), \(u_f\); `CellVariable` holds \(\phi_P\).
+2. **Face staggering** — `FaceVariable` holds $D_f$, $u_f$; `CellVariable` holds $\phi_P$.
 3. **Additive assembly** — Operators are sparse matrices summed with Eigen `operator+`.
 4. **Triplet build** — No per-coefficient `coeffRef` in loops (@ref sparse_assembly).
 5. **Geometry dispatch** — `Dimension` constant selects metric factors in diffusion/BC.

@@ -4,14 +4,14 @@ CFVTool builds every operator as an `Eigen::SparseMatrix<double>` (`SpMat`). Int
 
 ## Why triplets?
 
-Random insertion with `M.coeffRef(i,j) = v` reallocates frequently and is \(O(N^2)\) on large grids. The standard pattern:
+Random insertion with `M.coeffRef(i,j) = v` reallocates frequently and is $O(N^2)$ on large grids. The standard pattern:
 
 1. `std::vector<Eigen::Triplet<double>> triplets`
-2. `triplets.reserve(estimate)` — typically \(5\)–\(7\) per interior cell
+2. `triplets.reserve(estimate)` — typically 5–7 per interior cell
 3. `addTriplet(triplets, row, col, value)` for each stencil link
 4. `fromTriplets(nRows, nCols, triplets)` → single `setFromTriplets`
 
-Duplicate \((i,j)\) entries are **summed** by Eigen (used for diagonal contributions from multiple directions).
+Duplicate $(i,j)$ entries are **summed** by Eigen (used for diagonal contributions from multiple directions).
 
 ## addTriplet
 
@@ -39,8 +39,8 @@ M.makeCompressed();
 
 | Function | Formula |
 |----------|---------|
-| `lin2D(i,j,Nx)` | \(i + j(N_x+2)\) |
-| `lin3D(i,j,k,Nx,Ny)` | \(i + j(N_x+2) + k(N_x+2)(N_y+2)\) |
+| `lin2D(i,j,Nx)` | $i + j(N_x+2)$ |
+| `lin3D(i,j,k,Nx,Ny)` | $i + j(N_x+2) + k(N_x+2)(N_y+2)$ |
 
 Row/column indices in triplets match `CellVariable::Value` layout.
 
@@ -48,9 +48,9 @@ Row/column indices in triplets match `CellVariable::Value` layout.
 
 | Geometry | Matrix size |
 |----------|-------------|
-| 1D | \((N_x+2)\times(N_x+2)\) |
-| 2D | \((N_x+2)(N_y+2)\) square |
-| 3D | \((N_x+2)(N_y+2)(N_z+2)\) square |
+| 1D | $(N_x+2)\times(N_x+2)$ |
+| 2D | $(N_x+2)(N_y+2)$ square |
+| 3D | $(N_x+2)(N_y+2)(N_z+2)$ square |
 
 ## Adding operators
 

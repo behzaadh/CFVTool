@@ -4,11 +4,11 @@ Fields carry both **values** and a pointer to the mesh (`Domain`). See `FieldVar
 
 ## CellVariable
 
-Stores \(\phi\) at cell centers in `Value`:
+Stores $\phi$ at cell centers in `Value`:
 
-- **1D:** matrix size \((N_x+2)\times 1\)
-- **2D:** \((N_x+2)\times(N_y+2)\)
-- **3D:** flattened vector of length \((N_x+2)(N_y+2)(N_z+2)\)
+- **1D:** matrix size $(N_x+2)\times 1$
+- **2D:** $(N_x+2)\times(N_y+2)$
+- **3D:** flattened vector of length $(N_x+2)(N_y+2)(N_z+2)$
 
 `createCellVariable(mesh, val)` fills interior cells with `val` and pads ghosts via `cellBoundary`.
 
@@ -16,7 +16,7 @@ Stores \(\phi\) at cell centers in `Value`:
 
 Stores flux-related quantities on faces:
 
-- `Xvalue` — east/west faces ( \(x\)-normal flux )
+- `Xvalue` — east/west faces ( $x$-normal flux )
 - `Yvalue` — north/south faces
 - `Zvalue` — front/back faces (3D)
 
@@ -24,23 +24,23 @@ Stores flux-related quantities on faces:
 
 ## CellVector
 
-Vector fields \((\phi_x,\phi_y,\phi_z)\) at cell centers. Used by `divergenceTerm` (calculus module).
+Vector fields $(\phi_x,\phi_y,\phi_z)$ at cell centers. Used by `divergenceTerm` (calculus module).
 
 ## Ghost cells and cellBoundary
 
 Boundary conditions are not applied by directly overwriting `Value`. Instead `cellBoundary` computes ghost values from interior data and the Robin coefficients in `BoundaryCondition`.
 
-For a left boundary in 1D the ghost \(\phi_0\) is derived from
+For a left boundary in 1D the ghost $\phi_0$ is derived from
 
-\f[
-A\,\frac{\phi_1-\phi_0}{\Delta x} + B\,\frac{\phi_0+\phi_1}{2} = C
-\f]
+$$
+A \frac{\phi_1-\phi_0}{\Delta x} + B \frac{\phi_0+\phi_1}{2} = C
+$$
 
-Solving for \(\phi_0\):
+Solving for $\phi_0$:
 
-\f[
-\phi_0 = \frac{C - \phi_1\,(A/\Delta x + B/2)}{-A/\Delta x + B/2}
-\f]
+$$
+\phi_0 = \frac{C - \phi_1 (A/\Delta x + B/2)}{-A/\Delta x + B/2}
+$$
 
 (`cellBoundary` in `FieldVariables.cpp`).
 
@@ -48,17 +48,17 @@ Periodic boundaries copy the opposite interior value into the ghost.
 
 ## Harmonic mean (diffusion)
 
-When diffusivity varies between cells, arithmetic averaging of \(D\) at the face violates flux continuity. CFVTool uses the **harmonic mean** between neighbors \(P\) and \(E\):
+When diffusivity varies between cells, arithmetic averaging of $D$ at the face violates flux continuity. CFVTool uses the **harmonic mean** between neighbors $P$ and $E$:
 
-\f[
-D_f = \frac{D_P D_E\,(\Delta x_P+\Delta x_E)}{D_E\,\Delta x_P + D_P\,\Delta x_E}
-\f]
+$$
+D_f = \frac{D_P D_E (\Delta x_P+\Delta x_E)}{D_E \Delta x_P + D_P \Delta x_E}
+$$
 
-For uniform \(\Delta x\) and constant \(D\), \(D_f = D\). Implementation: `harmonicPair` in `FieldVariables.cpp`, exposed as `harmonicMean(phi)`.
+For uniform $\Delta x$ and constant $D$, $D_f = D$. Implementation: `harmonicPair` in `FieldVariables.cpp`, exposed as `harmonicMean(phi)`.
 
 ## Upwind and TVD means (convection)
 
-For scalar convection \(\nabla\cdot(\mathbf{u}\phi)\) with non-uniform \(\phi\), face values may use:
+For scalar convection $\nabla\cdot(\mathbf{u}\phi)$ with non-uniform $\phi$, face values may use:
 
 - **Upwind:** pick upstream cell value (`upwindMean`)
 - **TVD:** limited slope reconstruction (`tvdMean` + `fluxLimiter` in `Discretization.cpp`)
@@ -92,7 +92,7 @@ Operations include ghost values. Corner ghosts are always zero, so `a / b` leave
 
 ## Volumes and integrals
 
-`cellVolume(mesh)` returns the volume of every cell and `domainInt(phi)` the sum of value times volume. The volumes are the ones used by `divergenceTerm`, so the integral of a divergence equals the net boundary flux. For `Spherical1D` this is the exact shell volume; MATLAB `cellVolume.m` uses the midpoint value \(4\pi r_P^2\Delta r\) there.
+`cellVolume(mesh)` returns the volume of every cell and `domainInt(phi)` the sum of value times volume. The volumes are the ones used by `divergenceTerm`, so the integral of a divergence equals the net boundary flux. For `Spherical1D` this is the exact shell volume; MATLAB `cellVolume.m` uses the midpoint value $4\pi r_P^2\Delta r$ there.
 
 ## Typical workflow
 

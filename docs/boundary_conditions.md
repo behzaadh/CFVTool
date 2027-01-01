@@ -6,19 +6,19 @@ Boundary conditions close the stencil at domain edges. CFVTool uses a **unified 
 
 On a boundary face the flux balance is written
 
-\f[
-A\,\frac{\partial\phi}{\partial n} + B\,\phi = C
-\f]
+$$
+A \frac{\partial\phi}{\partial n} + B \phi = C
+$$
 
-| \(A\) | \(B\) | \(C\) | Type |
+| $A$ | $B$ | $C$ | Type |
 |-------|-------|-------|------|
-| 0 | 1 | \(\phi_{\mathrm{wall}}\) | Dirichlet |
-| 1 | 0 | \(q_{\mathrm{wall}}\) | Neumann (flux) |
-| \(h\) | 1 | \(h\,T_\infty\) | Robin (convection BC) |
+| 0 | 1 | $\phi_{\mathrm{wall}}$ | Dirichlet |
+| 1 | 0 | $q_{\mathrm{wall}}$ | Neumann (flux) |
+| $h$ | 1 | $h T_\infty$ | Robin (convection BC) |
 
-Each boundary (`Left`, `Right`, `Top`, `Bottom`, `Back`, `Front`) holds matrices `A`, `B`, `C` with one row per tangential index (e.g. \(N_y\) rows on a 2D left edge). `Periodic` toggles periodic coupling.
+Each boundary (`Left`, `Right`, `Top`, `Bottom`, `Back`, `Front`) holds matrices `A`, `B`, `C` with one row per tangential index (e.g. $N_y$ rows on a 2D left edge). `Periodic` toggles periodic coupling.
 
-`createBC(mesh)` initializes \(A=B=C=0\). You set coefficients before calling `boundaryCondition`.
+`createBC(mesh)` initializes $A=B=C=0$. You set coefficients before calling `boundaryCondition`.
 
 ## Dirichlet example (1D)
 
@@ -32,17 +32,17 @@ BC.Right.C(0,0) = 0.0;   // phi = 0 at right
 
 ## Matrix assembly
 
-`boundaryCondition(BC)` returns `(M_bc, b_bc)` such that the **ghost-cell equations** enforce the Robin relation. For interior cells the diffusion/convection operators already couple to ghosts; `M_bc` modifies rows associated with boundary ghost nodes and fills `b_bc` with \(C\) contributions.
+`boundaryCondition(BC)` returns `(M_bc, b_bc)` such that the **ghost-cell equations** enforce the Robin relation. For interior cells the diffusion/convection operators already couple to ghosts; `M_bc` modifies rows associated with boundary ghost nodes and fills `b_bc` with $C$ contributions.
 
 ### 1D left ghost row
 
 For the left ghost (index 0) the discrete relation mirrors `cellBoundary`:
 
-\f[
+$$
 M_{0,0} = -\frac{B}{2}+\frac{A}{\Delta x_1},\quad
 M_{0,1} = -\frac{B}{2}-\frac{A}{\Delta x_1},\quad
 b_0 = -C
-\f]
+$$
 
 Right ghost uses the outward normal convention with corresponding sign flips.
 
@@ -52,7 +52,7 @@ Right ghost uses the outward normal convention with corresponding sign flips.
 
 ### Radial and 3D variants
 
-- `boundaryConditionRadial2D` — polar metric in \(\theta\) derivatives
+- `boundaryConditionRadial2D` — polar metric in $\theta$ derivatives
 - `boundaryCondition3D` — six faces
 - `boundaryConditionCylindrical3D` — cylindrical metric factors
 
@@ -70,4 +70,4 @@ Pure Neumann problems are singular (solution defined up to a constant). Add a Di
 
 ## Relation to gold-file tests
 
-`Tests/boundaryCondition*_BCMatrix.mtx` store MATLAB reference matrices. C++ assembly must match within tolerance \(10^{-12}\) for regression tests.
+`Tests/boundaryCondition*_BCMatrix.mtx` store MATLAB reference matrices. C++ assembly must match within tolerance $10^{-12}$ for regression tests.

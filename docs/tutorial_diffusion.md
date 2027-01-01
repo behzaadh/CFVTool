@@ -4,13 +4,13 @@ Step-by-step walkthrough matching `Examples/diffusion_tutorial_1d` and the MATLA
 
 ## Problem
 
-Steady 1D diffusion on \([0, L]\) with \(D=1\), \(\phi(0)=1\), \(\phi(L)=0\).
+Steady 1D diffusion on $[0, L]$ with $D=1$, $\phi(0)=1$, $\phi(L)=0$.
 
-\f[
+$$
 -\frac{d}{dx}\left(D\frac{d\phi}{dx}\right) = 0
-\f]
+$$
 
-Analytic solution: \(\phi(x) = 1 - x/L\).
+Analytic solution: $\phi(x) = 1 - x/L$.
 
 ## Step 1 — Mesh
 
@@ -28,7 +28,7 @@ BC.Left.A(0,0)  = 0; BC.Left.B(0,0)  = 1; BC.Left.C(0,0)  = 1;
 BC.Right.A(0,0) = 0; BC.Right.B(0,0) = 1; BC.Right.C(0,0) = 0;
 ```
 
-Robin form with \(A=0, B=1, C=\phi_{\mathrm{wall}}\) → Dirichlet.
+Robin form with $A=0, B=1, C=\phi_{\mathrm{wall}}$ → Dirichlet.
 
 ## Step 3 — Diffusivity on faces
 
@@ -36,7 +36,7 @@ Robin form with \(A=0, B=1, C=\phi_{\mathrm{wall}}\) → Dirichlet.
 auto Dface = harmonicMean(createCellVariable(m.MS, 1.0));
 ```
 
-Constant \(D\) → all face values 1.
+Constant $D$ → all face values 1.
 
 ## Step 4 — Assemble and solve
 
@@ -56,13 +56,13 @@ Open in ParaView (@ref visualization).
 
 ## What happens inside `diffusionTerm` (1D)
 
-For each interior cell \(i=1\ldots N_x\), a tridiagonal row is added — see @ref discretization_operators. Ghost cells couple through the same stencil; `boundaryCondition1D` overwrites ghost rows to enforce Dirichlet data.
+For each interior cell $i=1\ldots N_x$, a tridiagonal row is added — see @ref discretization_operators. Ghost cells couple through the same stencil; `boundaryCondition1D` overwrites ghost rows to enforce Dirichlet data.
 
 ## Next steps
 
 - 2D/3D: `createMesh2D`, `diffusion_tutorial_2d` example
 - Transient: add `transientTerm` — `diffusion_explicit` example
-- Variable \(D(x)\): `variables_in_space` example
+- Variable $D(x)$: `variables_in_space` example
 - Convection: `convection_diffusion_1d` example
 - Transient validation vs analytics: `heat_transfer_1d` (erf solution) and `diffusion_1d_spherical_transient` (mass conservation) examples
 

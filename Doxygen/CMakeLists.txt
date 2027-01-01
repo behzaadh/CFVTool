@@ -5,6 +5,10 @@ if(DOXYGEN_FOUND)
         "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile"
         @ONLY)
     add_custom_target(doc
+        COMMAND ${CMAKE_COMMAND}
+            "-DINPUT=${PROJECT_SOURCE_DIR}/docs"
+            "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/docs"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/DoxygenMath.cmake"
         COMMAND ${DOXYGEN_EXECUTABLE} "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile"
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
         COMMENT "Generating API documentation with Doxygen"

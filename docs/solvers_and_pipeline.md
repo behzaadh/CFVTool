@@ -4,11 +4,11 @@
 
 After discretization the discrete problem is
 
-\f[
-\mathbf{M}\,\boldsymbol{\phi} = \mathbf{b}
-\f]
+$$
+\mathbf{M} \boldsymbol{\phi} = \mathbf{b}
+$$
 
-where \(\boldsymbol{\phi}\) includes ghost-cell unknowns. `solvePDE` (`solvers/SolvePDE.cpp`) computes \(\boldsymbol{\phi}\) and wraps it in a `CellVariable`.
+where $\boldsymbol{\phi}$ includes ghost-cell unknowns. `solvePDE` (`solvers/SolvePDE.cpp`) computes $\boldsymbol{\phi}$ and wraps it in a `CellVariable`.
 
 ## solvePDE algorithm
 
@@ -38,11 +38,11 @@ auto     x = solveBlockPDE(mesh, M, b);   // x[0] = pressure, x[1] = saturation
 
 One explicit Euler update:
 
-\f[
-\boldsymbol{\phi}^{n+1} = \boldsymbol{\phi}^{n} + \Delta t\,\mathbf{RHS}
-\f]
+$$
+\boldsymbol{\phi}^{n+1} = \boldsymbol{\phi}^{n} + \Delta t \mathbf{RHS}
+$$
 
-A fifth argument \(\alpha\) (for example porosity) divides \(\mathbf{RHS}\) cell by cell. Then `createCellVariable` reapplies `cellBoundary` so ghosts satisfy BC before the next flux evaluation.
+A fifth argument $\alpha$ (for example porosity) divides $\mathbf{RHS}$ cell by cell. Then `createCellVariable` reapplies `cellBoundary` so ghosts satisfy BC before the next flux evaluation.
 
 ## Complete steady diffusion example
 

@@ -4,53 +4,53 @@ This chapter explains the mathematical ideas behind CFVTool. Every function in `
 
 ## Conservation law in integral form
 
-Consider a scalar \(\phi\) (temperature, concentration, pressure, …) in a domain \(\Omega\). The general transport equation is:
+Consider a scalar $\phi$ (temperature, concentration, pressure, …) in a domain $\Omega$. The general transport equation is:
 
-\f[
-\alpha \frac{\partial\phi}{\partial t}
-+ \nabla\cdot(\mathbf{u}\,\phi)
-+ \nabla\cdot(-\mathcal{D}\nabla\phi)
-+ \beta\,\phi + \gamma = 0
-\f]
+$$
+\alpha \frac{\partial\phi}{\partial t} +
+\nabla\cdot(\mathbf{u} \phi) +
+\nabla\cdot(-\mathcal{D}\nabla\phi) +
+\beta \phi + \gamma = 0
+$$
 
 | Symbol | Physical meaning | CFVTool API |
 |--------|------------------|-------------|
-| \(\alpha\) | Transient coefficient | `transientTerm(phi, dt, alfa)` |
-| \(\mathbf{u}\) | Face velocity [m/s] | `FaceVariable` + `convectionTerm` |
-| \(\mathcal{D}\) | Diffusivity on faces | `harmonicMean` + `diffusionTerm` |
-| \(\beta\) | Linear source | `linearSourceTerm` |
-| \(\gamma\) | Constant source | `constantSourceTerm` |
+| $\alpha$ | Transient coefficient | `transientTerm(phi, dt, alfa)` |
+| $\mathbf{u}$ | Face velocity [m/s] | `FaceVariable` + `convectionTerm` |
+| $\mathcal{D}$ | Diffusivity on faces | `harmonicMean` + `diffusionTerm` |
+| $\beta$ | Linear source | `linearSourceTerm` |
+| $\gamma$ | Constant source | `constantSourceTerm` |
 
 ## Control volume balance
 
-Partition \(\Omega\) into non-overlapping control volumes (cells) \(V_P\). Integrate the PDE over \(V_P\) and apply the divergence theorem:
+Partition $\Omega$ into non-overlapping control volumes (cells) $V_P$. Integrate the PDE over $V_P$ and apply the divergence theorem:
 
-\f[
-\alpha \frac{\partial}{\partial t}\int_{V_P}\phi\,dV
-+ \sum_f (\mathbf{u}\phi)_f \cdot \mathbf{A}_f
-+ \sum_f (-\mathcal{D}\nabla\phi)_f \cdot \mathbf{A}_f
-+ \int_{V_P}(\beta\phi + \gamma)\,dV = 0
-\f]
+$$
+\alpha \frac{\partial}{\partial t}\int_{V_P}\phi\thinspace dV +
+\sum_f (\mathbf{u}\phi)_f \cdot \mathbf{A}_f +
+\sum_f (-\mathcal{D}\nabla\phi)_f \cdot \mathbf{A}_f +
+\int_{V_P}(\beta\phi + \gamma)\thinspace dV = 0
+$$
 
-On a structured Cartesian grid the face fluxes reduce to differences along \(x\), \(y\), \(z\). CFVTool stores **one unknown per cell** plus **ghost cells** at boundaries for stencil access.
+On a structured Cartesian grid the face fluxes reduce to differences along $x$, $y$, $z$. CFVTool stores **one unknown per cell** plus **ghost cells** at boundaries for stencil access.
 
 ## Semi-discrete system
 
-Collect all cell values (including ghosts) in vector \(\boldsymbol{\phi}\). Each operator returns a sparse matrix that acts on \(\boldsymbol{\phi}\):
+Collect all cell values (including ghosts) in vector $\boldsymbol{\phi}$. Each operator returns a sparse matrix that acts on $\boldsymbol{\phi}$:
 
-\f[
-\mathbf{M}\,\boldsymbol{\phi} = \mathbf{b}
-\f]
+$$
+\mathbf{M} \boldsymbol{\phi} = \mathbf{b}
+$$
 
 The total system is assembled additively:
 
-\f[
+$$
 \mathbf{M} = \mathbf{M}_{\mathrm{diff}} + \mathbf{M}_{\mathrm{conv}} + \mathbf{M}_{\mathrm{trans}} + \mathbf{M}_{\mathrm{src}} + \mathbf{M}_{\mathrm{bc}}
-\f]
+$$
 
-\f[
+$$
 \mathbf{b} = \mathbf{b}_{\mathrm{bc}} + \mathbf{b}_{\mathrm{src}} + \mathbf{b}_{\mathrm{trans}}
-\f]
+$$
 
 ```cpp
 SpMat Mtotal = diffusionTerm(Dface) + convectionTerm(uface)
@@ -64,25 +64,25 @@ See @ref discretization_operators for stencil formulas and @ref solvers_and_pipe
 
 ## Steady vs transient
 
-**Steady state** (\(\alpha=0\)): omit `transientTerm`. Solve once with `solvePDE`.
+**Steady state** ($\alpha=0$): omit `transientTerm`. Solve once with `solvePDE`.
 
-**Transient implicit Euler** (\(\alpha\partial_t\phi \approx \alpha(\phi^{n+1}-\phi^n)/\Delta t\)):
+**Transient implicit Euler** ($\alpha\partial_t\phi \approx \alpha(\phi^{n+1}-\phi^n)/\Delta t$):
 
-\f[
+$$
 \left(\mathbf{M}_{\mathrm{diff}}+\mathbf{M}_{\mathrm{conv}}+\frac{\alpha}{\Delta t}\mathbf{M}_{\mathrm{vol}}+\mathbf{M}_{\mathrm{bc}}\right)\boldsymbol{\phi}^{n+1}
 = \frac{\alpha}{\Delta t}\mathbf{M}_{\mathrm{vol}}\boldsymbol{\phi}^{n} + \mathbf{b}
-\f]
+$$
 
-`transientTerm` adds \(\alpha/\Delta t\) to the diagonal and moves the old value to the RHS.
+`transientTerm` adds $\alpha/\Delta t$ to the diagonal and moves the old value to the RHS.
 
-**Explicit step**: `solveExplicitPDE` implements \(\boldsymbol{\phi}^{n+1} = \boldsymbol{\phi}^{n} + \Delta t\,\mathbf{RHS}\) then refreshes ghost cells.
+**Explicit step**: `solveExplicitPDE` implements $\boldsymbol{\phi}^{n+1} = \boldsymbol{\phi}^{n} + \Delta t \mathbf{RHS}$ then refreshes ghost cells.
 
 ## Why face values?
 
 Diffusion and convection fluxes are naturally evaluated **on cell faces**. CFVTool uses:
 
-- `CellVariable` — \(\phi_P\) at cell centers (with ghost layer)
-- `FaceVariable` — \(D_f\), \(u_f\) on faces (`Xvalue`, `Yvalue`, `Zvalue`)
+- `CellVariable` — $\phi_P$ at cell centers (with ghost layer)
+- `FaceVariable` — $D_f$, $u_f$ on faces (`Xvalue`, `Yvalue`, `Zvalue`)
 
 For variable diffusivity, cell values are harmonically averaged to faces (`harmonicMean`) so that flux continuity is preserved across material interfaces.
 

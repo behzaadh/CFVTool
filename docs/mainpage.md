@@ -8,12 +8,12 @@ This documentation is written as a **self-contained book**: start here, follow t
 
 ## Governing equation
 
-\f[
-\alpha \frac{\partial\phi}{\partial t}
-+ \nabla\cdot(\mathbf{u}\,\phi)
-+ \nabla\cdot(-\mathcal{D}\nabla\phi)
-+ \beta\,\phi + \gamma = 0
-\f]
+$$
+\alpha \frac{\partial\phi}{\partial t} +
+\nabla\cdot(\mathbf{u} \phi) +
+\nabla\cdot(-\mathcal{D}\nabla\phi) +
+\beta \phi + \gamma = 0
+$$
 
 | Term | API |
 |------|-----|
@@ -31,10 +31,10 @@ This documentation is written as a **self-contained book**: start here, follow t
 ### Part I — Theory and concepts
 
 1. @ref fv_fundamentals — control volumes, conservation, semi-discrete form
-2. @ref mesh_and_indexing — `MeshStructure`, ghost cells, \(G(i,j)\) indexing
+2. @ref mesh_and_indexing — `MeshStructure`, ghost cells, $G(i,j)$ indexing
 3. @ref mesh_types — geometry dimension tags (`eCartesian_2D`, …)
 4. @ref fields — `CellVariable`, `FaceVariable`, harmonic mean
-5. @ref boundary_conditions — Robin form \(A\partial_n\phi + B\phi = C\)
+5. @ref boundary_conditions — Robin form $A\partial_n\phi + B\phi = C$
 
 ### Part II — Discretization and solution
 
