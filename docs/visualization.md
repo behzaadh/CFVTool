@@ -9,7 +9,7 @@ exportVtu(mesh, cellVariable, "output/field.vtu");                    // ASCII (
 exportVtu(mesh, cellVariable, "output/field.vtu", VtuFormat::Binary); // binary
 ```
 
-Creates the file, writes grid + scalar field (named `phi`), closes.
+Creates the file, writes grid + scalar field (named `phi`), closes. The folder must exist: otherwise `exportVtu` and `VtuWriter` throw a `std::runtime_error`.
 
 | Option | Use it for |
 |--------|------------|

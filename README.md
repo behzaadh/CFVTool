@@ -1,6 +1,6 @@
 # CFVTool
 
-CFVTool is a C++17 library that solves convection-diffusion equations with the finite-volume method on structured meshes. You build an equation from its terms, as you would write it on paper, and can call the library from C++, Python and MATLAB.
+CFVTool is a C++17 library that solves convection-diffusion equations with the finite-volume method on structured meshes. You build an equation from its terms, as you would write it on paper, and can call the library from C++, Python, MATLAB and Julia.
 
 ![Results of four examples: wormholes in an acidized core, diffusion in a half ring, waterflood of a heterogeneous reservoir and lid-driven cavity](docs/images/example_results.png)
 
@@ -142,9 +142,9 @@ phi = solver.solvePDE(mesh, M, RHS); // in every time step
 
 The [profiling](profiling/README.md) folder has all results, the settings and the programs to repeat the measurement. [Choosing a solver](docs/solvers_and_pipeline.md#choosing-a-solver) gives advice for other problems, such as 3D meshes.
 
-## Python and MATLAB
+## Python, MATLAB and Julia
 
-Both interfaces use the same function names as C++. In Python, the values of a field are a NumPy array and matrices are SciPy sparse matrices:
+All interfaces use the same function names as C++. In Python, the values of a field are a NumPy array and matrices are SciPy sparse matrices:
 
 ```python
 import cfvtool4py as cfv
@@ -159,19 +159,19 @@ phi = cfv.solvePDE(mesh, M, rhs)
 print(phi.interior)                            # NumPy array of 50 x 50 values
 ```
 
-The [interfaces](interfaces/README.md) folder explains how to build both and has the same example for MATLAB.
+The [interfaces](interfaces/README.md) folder explains how to build them and has the same example for MATLAB and Julia.
 
-### Is the C++ backend faster than the original MATLAB toolbox?
+### Is the C++ backend faster than the original toolboxes?
 
-This is the time for the acidizing simulation of the section [Performance](#performance), run from MATLAB with the same script:
+This is the time for the acidizing simulation of the section [Performance](#performance). In each language, the original toolbox and CFVTool run the same script:
 
-| Toolbox | Threads | Time |
-|---------|---------|------|
-| Original FVTool, backslash operator | 8 | 9.5 min |
-| CFVTool from MATLAB, MKL PARDISO | 8 | **3.1 min** |
-| CFVTool from MATLAB, BiCGSTAB (without MKL) | 1 | 8.7 min |
+| | MATLAB | Julia |
+|---|------|------|
+| Original toolbox (FVTool, JFVTool) | 9.5 min | 9.5 min |
+| CFVTool with MKL, 8 threads | **3.1 min** | **2.5 min** |
+| CFVTool without MKL, default solver | 9.7 min | 6.3 min |
 
-The gain depends on the solver: the default solver without MKL is slower than the original toolbox. The [full comparison](profiling/README.md#matlab-c-backend-or-original-toolbox) has all cases and advice.
+The original toolboxes and the last row use the number of threads that was fastest. Without MKL, the interfaces use the direct solver of MATLAB or Julia. In MATLAB, CFVTool is then only as fast as the original. The full comparisons for [MATLAB](profiling/README.md#matlab-c-backend-or-original-toolbox) and [Julia](profiling/README.md#julia-c-backend-or-original-package) have all cases and advice.
 
 ## Build options
 
@@ -185,6 +185,7 @@ All of these are off by default, except the tests. Add them to the first `cmake`
 | `CFVTOOL_ENABLE_QT_GRAPHS` | [Interactive plots](docs/visualization.md#qt-graphs-optional-interactive) | Qt 6.8+ with Qt Graphs, CMake 3.25+ |
 | `CFVTOOL_BUILD_PYTHON` | [Python module](interfaces/README.md#python) | Python with NumPy and SciPy, pybind11 |
 | `CFVTOOL_BUILD_MATLAB` | [MATLAB package](interfaces/README.md#matlab) | MATLAB R2018a+ |
+| `CFVTOOL_BUILD_JULIA` | [Julia package](interfaces/README.md#julia) | Julia 1.10+ |
 | `CFVTOOL_BUILD_PROFILING` | Programs that [measure the solvers](profiling/README.md) | Python for the scripts |
 | `CFVTOOL_BUILD_TESTS` (on) | Unit tests | GoogleTest (downloaded) |
 
@@ -214,4 +215,4 @@ Some tests compare the matrices with those of the original MATLAB toolbox.
 
 CFVTool is available under the [BSD 2-Clause License](LICENSE).
 
-CFVTool started as a C++ version of the MATLAB toolbox [FVTool](https://github.com/FiniteVolumeTransportPhenomena/FVTool) by Ali Akbar Eftekhari, and most examples come from there. The steam tables are translated from [IAPWS_IF97](https://github.com/mikofski/IAPWS_IF97) by Mark Mikofski; its BSD licence is in [SteamTables.cpp](src/physics/SteamTables.cpp).
+CFVTool started as a C++ version of the MATLAB toolbox [FVTool](https://github.com/FiniteVolumeTransportPhenomena/FVTool) by Ali Akbar Eftekhari, and most examples come from there. The [profiling](profiling/README.md) compares it with FVTool and with its Julia version [JFVTool](https://github.com/FiniteVolumeTransportPhenomena/JFVTool.jl). The steam tables are translated from [IAPWS_IF97](https://github.com/mikofski/IAPWS_IF97) by Mark Mikofski; its BSD licence is in [SteamTables.cpp](src/physics/SteamTables.cpp).

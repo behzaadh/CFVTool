@@ -23,6 +23,7 @@
 #define CFVTOOL_VTU_WRITER_H
 
 #include "fields/FieldVariables.hpp"
+#include <filesystem>
 #include <fstream>
 #include <string>
 
@@ -60,11 +61,12 @@ namespace CFVTool
     {
     public:
         /**
-         * @brief Open output file.
+         * @brief Open output file. Throws `std::runtime_error` if this fails, for example because the
+         *        folder does not exist.
          * @param filename Destination path.
          * @param format ASCII (default) or binary encoding.
          */
-        explicit VtuWriter(const std::string &filename, VtuFormat format = VtuFormat::Ascii);
+        explicit VtuWriter(const std::filesystem::path &filename, VtuFormat format = VtuFormat::Ascii);
         ~VtuWriter();
 
         /**
@@ -102,12 +104,13 @@ namespace CFVTool
      * @brief One-call export: grid geometry + a single scalar field.
      * @param mesh Structured grid (any geometry in @ref CFVTool_global.h).
      * @param field Cell-centered solution.
-     * @param path Output file path (e.g. `"output/phi.vtu"`).
+     * @param path Output file path (e.g. `"output/phi.vtu"`). Throws `std::runtime_error` if the folder
+     *             does not exist or the file cannot be written.
      * @param format ASCII (default) or binary encoding.
      */
     void exportVtu(const MeshStructure &mesh,
                    const CellVariable &field,
-                   const std::string &path,
+                   const std::filesystem::path &path,
                    VtuFormat format = VtuFormat::Ascii);
 
     /** @} */ // cfvtool_visualization

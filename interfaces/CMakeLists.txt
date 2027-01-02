@@ -1,3 +1,9 @@
+if(MINGW AND CFVTOOL_ENABLE_OPENMP)
+    # The OpenMP library of MinGW stays a DLL, in the folder of the compiler.
+    get_filename_component(compiler_folder "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    list(APPEND CFVTOOL_RUNTIME_DIRS "${compiler_folder}")
+endif()
+
 # Python module cfvtool4py, in <build folder>/python
 if(CFVTOOL_BUILD_PYTHON)
     # Choose another Python with -DPython_EXECUTABLE=...
@@ -15,11 +21,6 @@ if(CFVTOOL_BUILD_PYTHON)
     if(MINGW)
         # Python does not search the PATH for the DLLs of MinGW.
         target_link_options(cfvtool4py PRIVATE -static)
-        if(CFVTOOL_ENABLE_OPENMP)
-            # OpenMP stays a DLL, in the folder of the compiler. __init__.py adds these folders.
-            get_filename_component(compiler_folder "${CMAKE_CXX_COMPILER}" DIRECTORY)
-            list(APPEND CFVTOOL_RUNTIME_DIRS "${compiler_folder}")
-        endif()
     endif()
     # The empty expression stops Visual Studio from adding a folder per configuration.
     set_target_properties(cfvtool4py PROPERTIES
@@ -52,10 +53,10 @@ if(CFVTOOL_BUILD_MATLAB)
     set_target_properties(cfvtool_mex PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/matlab/+cfvtool/private$<0:>"
         LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/matlab/+cfvtool/private$<0:>")
-    file(GLOB matlab_files CONFIGURE_DEPENDS matlab/+cfvtool/*.m)
+    file(GLOB matlab_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/matlab/+cfvtool"
+        matlab/+cfvtool/*.m matlab/+cfvtool/private/*.m)
     foreach(file IN LISTS matlab_files)
-        get_filename_component(name "${file}" NAME)
-        configure_file("${file}" "${PROJECT_BINARY_DIR}/matlab/+cfvtool/${name}" COPYONLY)
+        configure_file("matlab/+cfvtool/${file}" "${PROJECT_BINARY_DIR}/matlab/+cfvtool/${file}" COPYONLY)
     endforeach()
 
     foreach(script test_cfvtool example)
@@ -63,6 +64,42 @@ if(CFVTOOL_BUILD_MATLAB)
             COMMAND "${Matlab_MAIN_PROGRAM}" -batch
                 "addpath('${PROJECT_BINARY_DIR}/matlab', '${CMAKE_CURRENT_SOURCE_DIR}/matlab'); ${script}")
     endforeach()
+endif()
+
+# Julia package CFVTool, in <build folder>/julia
+if(CFVTOOL_BUILD_JULIA)
+    set(julia_folder "${PROJECT_BINARY_DIR}/julia/CFVTool")
+    add_library(cfvtool_julia SHARED julia/cfvtool_julia.cpp)
+    target_link_libraries(cfvtool_julia PRIVATE CFVTool)
+    if(CFVTOOL_ENABLE_FLUID_PROPERTIES)
+        target_compile_definitions(cfvtool_julia PRIVATE CFVTOOL_ENABLE_FLUID_PROPERTIES)
+    endif()
+    if(MINGW)
+        # Julia brings its own, possibly older, C++ library.
+        target_link_options(cfvtool_julia PRIVATE -static)
+    endif()
+    set_target_properties(cfvtool_julia PROPERTIES
+        PREFIX "" OUTPUT_NAME libcfvtool_julia
+        RUNTIME_OUTPUT_DIRECTORY "${julia_folder}/lib$<0:>"
+        LIBRARY_OUTPUT_DIRECTORY "${julia_folder}/lib$<0:>")
+    file(GLOB_RECURSE julia_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/julia/CFVTool" julia/CFVTool/*)
+    foreach(file IN LISTS julia_files)
+        configure_file("julia/CFVTool/${file}" "${julia_folder}/${file}" COPYONLY)
+    endforeach()
+    string(REPLACE ";" "\n" folders "${CFVTOOL_RUNTIME_DIRS}")
+    file(WRITE "${julia_folder}/lib/runtime_folders.txt" "${folders}\n")
+
+    # Only the tests need Julia itself. On Windows, it is usually an app alias.
+    find_program(JULIA_EXECUTABLE julia HINTS "$ENV{LOCALAPPDATA}/Microsoft/WindowsApps")
+    if(JULIA_EXECUTABLE)
+        foreach(script test_cfvtool example)
+            add_test(NAME Julia_${script}
+                COMMAND "${JULIA_EXECUTABLE}" --startup-file=no -e
+                    "push!(LOAD_PATH, raw\"${PROJECT_BINARY_DIR}/julia\"); include(raw\"${CMAKE_CURRENT_SOURCE_DIR}/julia/${script}.jl\")")
+        endforeach()
+    else()
+        message(STATUS "julia was not found: the Julia package is built without its tests (set JULIA_EXECUTABLE)")
+    endif()
 endif()
 
 cfvtool_set_test_path()

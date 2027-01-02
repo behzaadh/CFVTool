@@ -1,0 +1,10 @@
+name = "CFVTool"
+uuid = "5bde6242-de08-4bbf-90f2-e81374a7cdd8"
+version = "1.0.0"
+
+[deps]
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+
+[compat]
+julia = "1.10"

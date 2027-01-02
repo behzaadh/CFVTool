@@ -81,6 +81,7 @@ Testing/
 output/
 *.vtu
 /matlab/
+/JFVTool/
 
 # Dependencies
 /3rdParty/*

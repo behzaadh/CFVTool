@@ -195,10 +195,14 @@ class TestPython(unittest.TestCase):
             self.assertAlmostEqual(cfv.IF97.psat_T(300.0), 0.353658941e-2, places=10)
         phi = poisson(MESHES["radial 2D"])[0]
         with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, "phi.vtu")
+            path = os.path.join(folder, "ø.vtu")
             cfv.exportVtu(phi.domain, phi, path, cfv.VtuFormat.Binary)
             with open(path) as file:
                 self.assertIn("UnstructuredGrid", file.read())
+            missing = os.path.join(folder, "ø", "phi.vtu")
+            with self.assertRaisesRegex(RuntimeError, "ø\" does not exist"):
+                cfv.exportVtu(phi.domain, phi, missing)
+            self.assertRaises(RuntimeError, cfv.VtuWriter, missing)
 
 
 if __name__ == "__main__":

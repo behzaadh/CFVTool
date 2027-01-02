@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <functional>
 #include <map>
+#include <optional>
 
 using namespace CFVTool;
 using namespace CFVTool::interfaces;
@@ -162,8 +163,11 @@ namespace
         return M;
     }
 
-    /** Solver options from pairs such as 'solver', 'iterative', 'tolerance', 1e-8. */
-    SolverOptions toOptions(const Inputs &in, std::size_t first)
+    /**
+     * Solver options from pairs such as 'solver', 'iterative', 'tolerance', 1e-8.
+     * usesMatlab: the functions in +cfvtool should solve with MATLAB, and with these options if that fails.
+     */
+    SolverOptions toOptions(const Inputs &in, std::size_t first, bool *usesMatlab = nullptr)
     {
         const auto lower = [](std::string text)
         {
@@ -193,6 +197,7 @@ namespace
         };
 
         SolverOptions options;
+        std::optional<SolverLibrary> library = SolverLibrary::Automatic; // empty: MATLAB
         if ((in.size() - first) % 2 != 0)
             invalid("solver options come in pairs: 'solver', 'iterative', ...");
         for (std::size_t i = first; i < in.size(); i += 2)
@@ -202,7 +207,7 @@ namespace
             if (name == "solver")
                 options.solver = choose(value, std::map<std::string, LinearSolver>{{"direct", LinearSolver::Direct}, {"iterative", LinearSolver::Iterative}});
             else if (name == "library")
-                options.library = choose(value, std::map<std::string, SolverLibrary>{{"automatic", SolverLibrary::Automatic}, {"eigen", SolverLibrary::Eigen}, {"mkl", SolverLibrary::MKL}});
+                library = choose(value, std::map<std::string, std::optional<SolverLibrary>>{{"automatic", SolverLibrary::Automatic}, {"eigen", SolverLibrary::Eigen}, {"mkl", SolverLibrary::MKL}, {"matlab", std::nullopt}});
             else if (name == "preconditioner")
                 options.preconditioner = choose(value, std::map<std::string, Preconditioner>{{"ilut", Preconditioner::ILUT}, {"diagonal", Preconditioner::Diagonal}});
             else if (name == "tolerance")
@@ -218,6 +223,12 @@ namespace
             else
                 invalid("unknown solver option '" + name + "'");
         }
+        const bool direct = options.solver == LinearSolver::Direct;
+        if (!library && !direct)
+            invalid("'library', 'matlab' has no iterative solver; choose 'eigen' or 'mkl'");
+        options.library = library.value_or(SolverLibrary::Automatic);
+        if (usesMatlab)
+            *usesMatlab = direct && (!library || (*library == SolverLibrary::Automatic && !hasMKL()));
         return options;
     }
 
@@ -533,6 +544,12 @@ namespace
                                       setSolverThreads(static_cast<int>(toNumber(in[0])));
                                       return {};
                                   }}},
+            {"usesMatlabSolver", {0, any, [](const Inputs &in) -> Outputs
+                                  {
+                                      bool yes = false;
+                                      toOptions(in, 0, &yes);
+                                      return {mxCreateLogicalScalar(yes)};
+                                  }}},
             {"hasMKL", {0, 0, [](const Inputs &) -> Outputs
                         { return {mxCreateLogicalScalar(hasMKL())}; }}},
             {"hasOpenMP", {0, 0, [](const Inputs &) -> Outputs
@@ -543,7 +560,7 @@ namespace
                                const std::string format = in.size() > 3 ? toText(in[3]) : "ascii";
                                if (format != "ascii" && format != "binary")
                                    invalid("the format must be 'ascii' or 'binary'");
-                               exportVtu(toMesh(in[0]), toCell(in[1]), toText(in[2]), format == "binary" ? VtuFormat::Binary : VtuFormat::Ascii);
+                               exportVtu(toMesh(in[0]), toCell(in[1]), toPath(toText(in[2])), format == "binary" ? VtuFormat::Binary : VtuFormat::Ascii);
                                return {};
                            }}},
 

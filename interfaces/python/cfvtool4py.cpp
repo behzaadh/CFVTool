@@ -477,8 +477,8 @@ namespace
         m.def("N2viscosity", py::vectorize(&N2viscosity), "p"_a, "T"_a, "Viscosity of nitrogen [Pa.s].");
 
         py::module_ steam = m.def_submodule("IF97", "Water and steam. Pressure in MPa, temperature in K, enthalpy in kJ/kg.");
-        steam.def("psat_T", py::vectorize(&IF97::psat_T), "T"_a, "Saturation pressure [MPa] at temperature \p T [K].");
-        steam.def("Tsat_p", py::vectorize(&IF97::Tsat_p), "p"_a, "Saturation temperature [K] at pressure \p p [MPa].");
+        steam.def("psat_T", py::vectorize(&IF97::psat_T), "T"_a, "Saturation pressure [MPa] at temperature T [K].");
+        steam.def("Tsat_p", py::vectorize(&IF97::Tsat_p), "p"_a, "Saturation temperature [K] at pressure p [MPa].");
         steam.def("dTsatdpsat_p", py::vectorize(&IF97::dTsatdpsat_p), "p"_a, "Slope of the saturation line [K/MPa].");
         steam.def("v_pT", py::vectorize(&IF97::v_pT), "p"_a, "T"_a, "Specific volume [m^3/kg]; the density is its inverse.");
         steam.def("h_pT", py::vectorize(&IF97::h_pT), "p"_a, "T"_a, "Specific enthalpy [kJ/kg].");
@@ -506,9 +506,12 @@ namespace
     void bindOutput(py::module_ &m)
     {
         py::enum_<VtuFormat>(m, "VtuFormat").value("Ascii", VtuFormat::Ascii).value("Binary", VtuFormat::Binary);
-        m.def("exportVtu", &exportVtu, "mesh"_a, "field"_a, "path"_a, "format"_a = VtuFormat::Ascii, "Write one field for ParaView.");
+        m.def("exportVtu", [](const MeshStructure &mesh, const CellVariable &field, const std::string &path, VtuFormat format)
+              { exportVtu(mesh, field, toPath(path), format); }, "mesh"_a, "field"_a, "path"_a, "format"_a = VtuFormat::Ascii, "Write one field for ParaView.");
         py::class_<VtuWriter>(m, "VtuWriter", "Writes several fields to one file: writeGrid, writeCellScalar, close.")
-            .def(py::init<const std::string &, VtuFormat>(), "filename"_a, "format"_a = VtuFormat::Ascii)
+            .def(py::init([](const std::string &filename, VtuFormat format)
+                          { return std::make_unique<VtuWriter>(toPath(filename), format); }),
+                 "filename"_a, "format"_a = VtuFormat::Ascii)
             .def("writeGrid", &VtuWriter::writeGrid, "mesh"_a)
             .def("writeCellScalar", &VtuWriter::writeCellScalar, "name"_a, "field"_a)
             .def("close", &VtuWriter::close);

@@ -1,7 +1,7 @@
 function run_profiling(cfvtoolFolder, fvtoolFolder, maxSteps, resultsFile)
 %RUN_PROFILING Measure the acidizing simulation with the original toolbox and with the C++ backend.
 %   run_profiling(cfvtoolFolder, fvtoolFolder) runs every case until breakthrough, one after another, and
-%   writes results.csv in this folder. This takes about an hour: close other programs first.
+%   writes results.csv in this folder. This takes about 75 minutes: close other programs first.
 %   run_profiling(cfvtoolFolder, fvtoolFolder, 30, 'quick.csv') runs 30 time steps only.
 %
 %   cfvtoolFolder  <build folder>/matlab, with the package +cfvtool
@@ -24,7 +24,7 @@ run(fullfile(fvtoolFolder, 'FVToolStartUp.m')) % changes the folder
 cd(folder)
 
 cases = {'cfvtool', 'pardiso', 8; 'cfvtool', 'pardiso', 1; 'fvtool', 'backslash', 8; 'fvtool', 'backslash', 1; ...
-    'cfvtool', 'bicgstab', 1; 'cfvtool', 'sparselu', 1};
+    'cfvtool', 'backslash', 8; 'cfvtool', 'backslash', 1; 'cfvtool', 'bicgstab', 1; 'cfvtool', 'sparselu', 1};
 if ~cfvtool.hasMKL
     disp('cfvtool is built without MKL: no runs with PARDISO')
     cases = cases(~strcmp(cases(:, 2), 'pardiso'), :);

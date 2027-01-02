@@ -4,10 +4,10 @@ function result = acidizing_core_flood(toolbox, solver, threads, maxSteps)
 %
 %   toolbox   'fvtool'   original toolbox, written in MATLAB
 %             'cfvtool'  MATLAB interface of CFVTool, calculated in C++
-%   solver    'backslash' for fvtool (its only solver); for cfvtool
-%             'pardiso'    direct solver of Intel oneMKL
-%             'bicgstab'   iterative solver, needs no MKL
-%             'sparselu'   default solver without MKL
+%   solver    'backslash'  solver of MATLAB: the only one of fvtool, and the default of cfvtool without MKL
+%             'pardiso'    direct solver of Intel oneMKL, the default of cfvtool with MKL
+%             'bicgstab'   iterative solver of Eigen
+%             'sparselu'   direct solver of Eigen
 %   threads   number of threads
 %   maxSteps  stop early, for a quick look (default: until breakthrough)
 %
@@ -31,8 +31,8 @@ if strcmp(toolbox, 'cfvtool')
             options = {'library', 'Eigen', 'solver', 'iterative', 'dropTolerance', 1e-4, 'fillFactor', 10};
         case 'sparselu'
             options = {'library', 'Eigen'};
-        otherwise
-            error('cfvtool has no solver ''%s''', solver)
+        case 'backslash'
+            options = {'library', 'MATLAB'};
     end
     pressureSolver = cfvtool.PDESolver(options{:});
     acidSolver = cfvtool.PDESolver(options{:});

@@ -85,11 +85,13 @@ CFVTool can also be used from MATLAB, with the calculations in C++ ([interface](
 | Original | backslash operator of MATLAB | 8 | 7.8 | 1.6 | 9.5 | |
 | C++ backend | MKL PARDISO | 1 | 4.2 | 1.2 | 5.4 | 1.9 times faster |
 | C++ backend | MKL PARDISO | 8 | 1.9 | 1.3 | **3.1** | 3.0 times faster |
+| C++ backend | backslash operator, the default without MKL | 1 | 8.4 | 1.3 | 9.7 | about the same |
+| C++ backend | backslash operator, the default without MKL | 8 | 8.4 | 1.3 | 9.7 | about the same |
 | C++ backend | BiCGSTAB (iterative) | 1 | 7.4 | 1.3 | 8.7 | 1.2 times faster |
-| C++ backend | SparseLU, the default without MKL | 1 | 17.6 | 1.3 | 18.9 | 1.9 times slower |
+| C++ backend | SparseLU | 1 | 17.6 | 1.3 | 18.9 | 1.9 times slower |
 
 - **The solver decides.** Build the interface with `CFVTOOL_ENABLE_MKL`, and keep the solver between the time steps with `cfvtool.PDESolver`, as this script does.
-- **Without MKL, do not use the default solver for large meshes.** It is slower than the backslash operator. Choose `'solver', 'iterative'`, or solve with `M\RHS`: the matrices of the interface are ordinary sparse matrices of MATLAB.
+- **Without MKL**, the interface solves with the backslash operator of MATLAB, so it is about as fast as the original. The iterative solver (`'solver', 'iterative'`) was slightly faster here. Avoid `'library', 'Eigen'` for the direct solver on large meshes.
 - **The rest of the simulation** is 1.3 to 1.7 times faster. The gain is limited because MATLAB still calculates the rock properties in both cases, and the interface copies fields and matrices between MATLAB and C++.
 - **A pure C++ program** needs 2.3 instead of 3.1 minutes with PARDISO on 8 threads.
 
@@ -102,4 +104,32 @@ addpath profiling/matlab
 run_profiling('build/matlab', 'C:/path/to/FVTool')
 ```
 
-This takes about an hour. `python profiling/matlab/plot_results.py` then draws the figure.
+This takes about 75 minutes. `python profiling/matlab/plot_results.py` then draws the figure.
+
+## Julia: C++ backend or original package?
+
+The same comparison in Julia 1.13, between the [Julia interface](../interfaces/README.md#julia) and the original package [JFVTool](https://github.com/FiniteVolumeTransportPhenomena/JFVTool.jl), which is written in Julia. Both run the script [acidizing_core_flood.jl](julia/acidizing_core_flood.jl).
+
+| Package | Solver | Threads | Linear solver [min] | Rest [min] | Total [min] | Compared with the fastest run of the original |
+|---------|--------|---------|------|------|------|------|
+| Original | UMFPACK, the solver of Julia | 1 | 7.2 | 2.2 | 9.5 | |
+| Original | UMFPACK, the solver of Julia | 8 | 11.0 | 2.4 | 13.3 | |
+| C++ backend | MKL PARDISO | 1 | 4.4 | 1.1 | 5.5 | 1.7 times faster |
+| C++ backend | MKL PARDISO | 8 | 1.5 | 1.0 | **2.5** | 3.8 times faster |
+| C++ backend | UMFPACK, the default without MKL | 1 | 5.4 | 0.9 | 6.3 | 1.5 times faster |
+
+- **With MKL**, a simulation in Julia is almost as fast as the pure C++ program, which needs 2.3 minutes on 8 threads.
+- **Without MKL**, both use the same solver. The C++ backend is faster because `PDESolver` analyses the positions of the nonzero entries only once.
+- **Use one thread for the solver of Julia.** It was slower on 8 threads. Julia often starts with more: set `LinearAlgebra.BLAS.set_num_threads(1)`.
+
+All runs need 835 time steps, and the final mean porosity agrees to seven digits. Each case was run once, after two time steps in which Julia compiles the functions. [results.csv](julia/results.csv) has the exact numbers.
+
+To repeat the measurement, build the interface and install both packages in Julia, in the folder of this repository:
+
+```julia
+using Pkg
+Pkg.develop(path="build/julia/CFVTool")
+Pkg.add("JFVTool")
+```
+
+Then run each case, for example `julia profiling/julia/acidizing_core_flood.jl cfvtool mkl 8`. The comment at the top of the script lists the choices. A run adds a line to `results.csv`.

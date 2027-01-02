@@ -241,3 +241,19 @@ TEST(VtuWriter, Cylindrical3DMapsSecondAxisToAngle)
     exportVtu(m.MS, createCellVariable(m.MS, 1.0), "vtu_cylindrical3d.vtu");
     EXPECT_NE(readFile("vtu_cylindrical3d.vtu").find(" 1 0 5 "), std::string::npos);
 }
+
+TEST(VtuWriter, MissingFolderIsAnError)
+{
+    const auto m = createMesh1D(3, 1.0);
+    const auto c = createCellVariable(m.MS, 1.0);
+    try
+    {
+        exportVtu(m.MS, c, "no_such_folder/phi.vtu");
+        FAIL() << "no exception";
+    }
+    catch (const std::runtime_error &e)
+    {
+        EXPECT_NE(std::string(e.what()).find("\"no_such_folder\" does not exist"), std::string::npos) << e.what();
+    }
+    EXPECT_THROW(VtuWriter("."), std::runtime_error); // a folder is not a file
+}

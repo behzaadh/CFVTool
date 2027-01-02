@@ -1,6 +1,6 @@
 /**
  * @file common.hpp
- * @brief Code shared by the Python and the MATLAB interface: meshes by geometry tag, and array shapes.
+ * @brief Code shared by the Python, MATLAB and Julia interfaces: meshes by geometry tag, and array shapes.
  */
 
 #ifndef CFVTOOL_INTERFACES_COMMON_H
@@ -10,6 +10,7 @@
 #include "internal/GridGeometry.hpp"
 
 #include <cmath>
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -125,9 +126,12 @@ namespace CFVTool
             }
         }
 
+        /** @brief File name from Python, MATLAB or Julia, which use UTF-8 also on Windows. */
+        inline std::filesystem::path toPath(const std::string &name) { return std::filesystem::u8path(name); }
+
         /** @name Array shapes
-         * The library stores 3D fields as matrices. Users of Python and MATLAB see arrays with one
-         * index per axis. The first index changes fastest in both, so only the shape differs.
+         * The library stores 3D fields as matrices. Users of Python, MATLAB and Julia see arrays with one
+         * index per axis. The first index changes fastest in all of them, so only the shape differs.
          * @{ */
         inline Shape interiorShape(const MeshStructure &mesh)
         {

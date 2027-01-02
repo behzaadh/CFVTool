@@ -63,7 +63,7 @@ near(full(Mt(5, 5)), 0.6, 1e-12)
 % solver options
 mesh = createMesh2D(40, 30, 1, 1);
 [phi, M, RHS] = poisson(mesh);
-libraries = {'Eigen'};
+libraries = {'Eigen', 'MATLAB'};
 if hasMKL
     libraries{end+1} = 'MKL';
 else
@@ -73,6 +73,10 @@ for threads = 1:2
     setSolverThreads(threads)
     for library = libraries
         for solver = {'direct', 'iterative'}
+            if strcmp(library{1}, 'MATLAB') && strcmp(solver{1}, 'iterative')
+                fails(@() solvePDE(mesh, M, RHS, 'library', 'MATLAB', 'solver', 'iterative'))
+                continue
+            end
             p = solvePDE(mesh, M, RHS, 'library', library{1}, 'solver', solver{1}, 'tolerance', 1e-12);
             near(p.value, phi.value, 1e-8)
         end
@@ -81,7 +85,34 @@ end
 fails(@() solvePDE(mesh, M, RHS, 'solver', 'unknown'))
 fails(@() solvePDE(mesh, M, RHS, 'solver'))
 
+% every direct solver gives the same answer to difficult systems
+closed = boundaryCondition(createBC(mesh)) - diffusionTerm(createFaceVariable(mesh, 1));
+small = createMesh1D(20, 1);
+smallClosed = boundaryCondition(createBC(small)) - diffusionTerm(createFaceVariable(small, 1));
+tiny = 1e-15*M;
+tiny(1:3, :) = M(1:3, :);
+for library = [{'automatic'}, libraries]
+    fails(@() solvePDE(mesh, closed, constantSourceTerm(mesh, 1), 'library', library{1}))
+    fails(@() solvePDE(mesh, NaN*M, RHS, 'library', library{1}))
+    fails(@() solvePDE(small, M, RHS, 'library', library{1}))
+    fails(@() solvePDE(mesh, M, RHS(1:5), 'library', library{1}))
+    fails(@() solvePDE(mesh, full(M), RHS, 'library', library{1}))
+    b = smallClosed*(1:22)';
+    near(smallClosed*solveLinearSystem(smallClosed, b, 'library', library{1}), b, 1e-9) % least squares
+    near(solveLinearSystem(tiny, tiny*phi.value(:), 'library', library{1}), phi.value(:), 1e-8)
+    near(solveLinearSystem(M, 0*RHS, 'library', library{1}), 0*RHS, 0)
+end
+
 % solver that is kept between time steps
+for library = libraries
+    solver = PDESolver('library', library{1});
+    for factor = [1 2 0]
+        near(getfield(solver.solvePDE(mesh, M, factor*RHS), 'value'), factor*phi.value, 1e-9)
+    end
+    assert(solver.factorizationCount == 1)
+    fails(@() solver.solvePDE(mesh, closed, constantSourceTerm(mesh, 1)))
+    near(solver.solveLinearSystem(M, RHS), phi.value(:), 1e-9)
+end
 solver = PDESolver;
 for reaction = [2 5 0]
     changed = M + linearSourceTerm(mesh, reaction);
@@ -135,8 +166,9 @@ k = krw(sw, 0.3, 0.1, 0.2, 2);
 assert(isequal(size(k), size(sw)) && k(end) == 1)
 assert(isequal(pc_drain(sw, 1e5, 0.1, 2), pc_drain(sw, 1e5, 0.1, 2, 1e7)))
 assert(isequal(size(field2d(6, 4, 1e-12, 0.5, 0.2, 0.2)), [6 4]))
-file = [tempname '.vtu'];
+file = [tempname char(248) '.vtu']; % with a letter that is not ASCII
 exportVtu(mesh, phi, file, 'binary')
+fails(@() exportVtu(mesh, phi, fullfile(tempname, 'phi.vtu'))) % no such folder
 assert(contains(fileread(file), 'UnstructuredGrid'))
 delete(file)
 

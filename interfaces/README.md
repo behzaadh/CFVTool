@@ -1,6 +1,6 @@
-# Python and MATLAB interfaces
+# Python, MATLAB and Julia interfaces
 
-The library can be called from Python (`cfvtool4py`) and from MATLAB (`cfvtool`). Functions have the same names as in C++, and fields support arithmetic such as `2 * phi + 1`.
+The library can be called from Python (`cfvtool4py`), MATLAB (`cfvtool`) and Julia (`CFVTool`). Functions have the same names as in C++, and fields support arithmetic such as `2 * phi + 1`.
 
 First extract Eigen as described in the [main README](../README.md#get-started).
 
@@ -58,7 +58,47 @@ phi = solvePDE(mesh, M, RHS, 'solver', 'iterative');
 surf(interiorValues(phi))
 ```
 
-`help cfvtool.solvePDE` lists the options of the solver. A complete script is [matlab/example.m](matlab/example.m). The fluid properties are not available in MATLAB.
+`solvePDE(mesh, M, RHS)` without options uses the fastest direct solver of your build: PARDISO with [Intel oneMKL](#with-intel-onemkl), and otherwise the solver behind the backslash operator of MATLAB. Choose another one with `'solver', 'iterative'` or with `'library'` (`'MKL'`, `'MATLAB'` or `'Eigen'`); `help cfvtool.solvePDE` lists all options. `setSolverThreads` sets the threads of MKL and Eigen, and `maxNumCompThreads` those of MATLAB.
+
+A complete script is [matlab/example.m](matlab/example.m). The fluid properties are not available in MATLAB.
+
+## Julia
+
+```bash
+cmake -B build -S . -DCFVTOOL_BUILD_JULIA=ON
+cmake --build build --config Release
+```
+
+This needs no other package, and Julia itself only for the tests. In Julia 1.10 or later:
+
+```julia
+push!(LOAD_PATH, "build/julia")
+using CFVTool
+
+mesh = createMesh2D(50, 50, 1, 1)
+BC = createBC(mesh)
+BC.left.a = 0;  BC.left.b = 1;  BC.left.c = 1    # a*dphi/dx + b*phi = c
+BC.right.a = 0; BC.right.b = 1; BC.right.c = 0
+Mbc, RHS = boundaryCondition(BC)
+M = Mbc - diffusionTerm(createFaceVariable(mesh, 1))
+phi = solvePDE(mesh, M, RHS; solver=:iterative)
+interiorValues(phi)                              # Matrix of 50 x 50 values
+```
+
+To have the package in every session, run `using Pkg; Pkg.develop(path="build/julia/CFVTool")` once. A complete script is [julia/example.jl](julia/example.jl), and `?solvePDE` explains a function.
+
+- **Matrices** are those of `SparseArrays`, so you can join coupled equations with `[M11 M12; M21 M22]` and solve them with `solveBlockPDE`.
+- **Fields** work with a dot like arrays: `exp.(phi)`, or `@. K0 * (phi / 0.2)^3`.
+- **The direct solver** is PARDISO with [Intel oneMKL](#with-intel-onemkl), and otherwise the one of Julia (UMFPACK). Choose another one with `library=:mkl`, `:julia` or `:eigen`; `?SolverOptions` lists all options. `setSolverThreads` sets the threads of MKL and Eigen, and `LinearAlgebra.BLAS.set_num_threads` those of Julia. In our tests, the solver of Julia was fastest on one thread.
+- **Fluid properties** need `CFVTOOL_ENABLE_FLUID_PROPERTIES`: `CFVTool.IF97.h_pT(1, 300)`.
+
+Programs for the package [JFVTool](https://github.com/FiniteVolumeTransportPhenomena/JFVTool.jl) need few changes, because names such as `solveLinearPDE`, `boundaryConditionTerm` and `cellEval` work too. These are different:
+
+| JFVTool | CFVTool |
+|---------|---------|
+| `convectionTvdTerm(u, phi, fluxLimiter("SUPERBEE"))` | `convectionTvdTerm(u, phi, "SUPERBEE")` |
+| `FactorizedSolver(M)` | `PDESolver()`, which notices when the matrix changes |
+| `a == b` compares each value | `a .== b` |
 
 ## Many time steps
 
@@ -74,8 +114,13 @@ solver = PDESolver;
 phi = solver.solvePDE(mesh, M, RHS);  % in every time step
 ```
 
+```julia
+solver = PDESolver()
+phi = solvePDE(solver, mesh, M, RHS)  # in every time step
+```
+
 ## With Intel oneMKL
 
-With `CFVTOOL_ENABLE_MKL`, Python finds the DLLs of MKL by itself. MATLAB needs their folders on the `PATH` when it starts; CMake prints the folders.
+With `CFVTOOL_ENABLE_MKL`, Python and Julia find the DLLs of MKL by themselves. MATLAB needs their folders on the `PATH` when it starts; CMake prints the folders.
 
-Tested on Windows with Python 3.10 and MATLAB R2026a.
+Tested on Windows with Python 3.10, MATLAB R2026a and Julia 1.13.

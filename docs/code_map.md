@@ -51,6 +51,7 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 |--------|---------|
 | `interfaces/python` | Python module `cfvtool4py` (pybind11), with an example and tests |
 | `interfaces/matlab` | MATLAB package `cfvtool` (MEX), with an example and tests |
+| `interfaces/julia` | Julia package `CFVTool`, which calls a small C library, with an example and tests |
 | `profiling` | Times of the linear solvers in a complete simulation |
 
 The README in [interfaces](https://github.com/behzaadh/CFVTool/tree/main/interfaces) explains how to build and use the interfaces.

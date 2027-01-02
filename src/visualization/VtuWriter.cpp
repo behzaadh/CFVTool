@@ -21,6 +21,8 @@
 #include <cstdint>
 #include <cstring>
 #include <iomanip>
+#include <stdexcept>
+#include <system_error>
 
 namespace CFVTool
 {
@@ -126,9 +128,17 @@ namespace CFVTool
         return d == eRadial_2D || d == eCylindrical_3D || d == eSpherical_3D;
     }
 
-    VtuWriter::VtuWriter(const std::string &filename, VtuFormat format)
+    VtuWriter::VtuWriter(const std::filesystem::path &filename, VtuFormat format)
         : out_(filename), format_(format)
     {
+        if (!out_)
+        {
+            const std::filesystem::path folder = filename.parent_path();
+            std::error_code ignored;
+            const bool missing = !folder.empty() && !std::filesystem::is_directory(folder, ignored);
+            throw std::runtime_error("VtuWriter: cannot write \"" + filename.u8string() + "\"" +
+                                     (missing ? ": the folder \"" + folder.u8string() + "\" does not exist" : ""));
+        }
         out_ << "<?xml version=\"1.0\"?>\n";
     }
 
@@ -272,7 +282,7 @@ namespace CFVTool
 
     void exportVtu(const MeshStructure &mesh,
                    const CellVariable &field,
-                   const std::string &path,
+                   const std::filesystem::path &path,
                    VtuFormat format)
     {
         VtuWriter writer(path, format);

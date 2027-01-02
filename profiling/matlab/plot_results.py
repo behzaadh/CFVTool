@@ -18,8 +18,9 @@ HERE = pathlib.Path(__file__).parent
 SOLVERS = {
     ("fvtool", "backslash"): "Original toolbox, backslash",
     ("cfvtool", "pardiso"): "C++ backend, MKL PARDISO",
+    ("cfvtool", "backslash"): "C++ backend, backslash (default without MKL)",
     ("cfvtool", "bicgstab"): "C++ backend, BiCGSTAB",
-    ("cfvtool", "sparselu"): "C++ backend, SparseLU (default without MKL)",
+    ("cfvtool", "sparselu"): "C++ backend, SparseLU",
 }
 SOLVER, REST = "#257de0", "#f2a600"
 TEXT, MUTED, GRID = "#191919", "#666666", "#e4e4e4"
@@ -42,7 +43,7 @@ def main():
     rest = [t - s for t, s in zip(total, solver)]
 
     plt.rcParams.update({"font.family": "sans-serif", "font.size": 10, "text.color": TEXT})
-    figure, axes = plt.subplots(figsize=(10, 3.6), dpi=160)
+    figure, axes = plt.subplots(figsize=(10, 4.4), dpi=160)
     y = range(len(rows))
     style = dict(height=0.6, edgecolor="white", linewidth=1.5, zorder=3)
     axes.barh(y, solver, color=SOLVER, label="Linear solver", **style)
