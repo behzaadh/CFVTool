@@ -74,5 +74,3 @@ if(CFVTOOL_ENABLE_QT_GRAPHS)
     cfvtool_qt_example(qt_graphs_diffusion_1d qt_graphs_diffusion_1d.cpp)
     cfvtool_qt_example(qt_graphs_diffusion_2d qt_graphs_diffusion_2d.cpp)
 endif()
-
-cfvtool_set_test_path()

@@ -37,8 +37,8 @@ namespace CFVTool
      * system is singular and has no solution, if the iterative solver does not reach the tolerance, or if
      * the solution is not finite.
      *
-     * **Direct:** `Eigen::SparseLU`, or the multi-threaded MKL PARDISO if the library is built with
-     * `CFVTOOL_ENABLE_MKL`. A singular system with fewer than 500 rows is solved with dense
+     * **Direct:** `Eigen::SparseLU`, or the multi-threaded PARDISO if Intel oneMKL is
+     * installed (see `hasMKL`). A singular system with fewer than 500 rows is solved with dense
      * orthogonal decomposition instead, which gives a least-squares solution.
      *
      * **Iterative:** `Eigen::BiCGSTAB`. Its matrix products use several threads if the library is

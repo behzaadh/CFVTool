@@ -39,8 +39,6 @@ $env:PATH = "C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\Ninja;$env:PATH"; $env:CMAKE_G
 
 - The first build takes a few minutes. The cavity program is then in `build-figures/Examples` (or `Examples/Release`).
 - The scripts need `numpy scipy matplotlib pybind11`. If one is missing, ask the user before you install it. Without pybind11, its source in `3rdParty/pybind11` also works; then leave out `pybind11_DIR`.
-- `3rdParty/eigen-5.0.0` must exist. If not, extract it: `cmake -E tar xf eigen-5.0.0.zip` in `3rdParty`.
-- Don't enable oneMKL: `lid_driven_cavity` would need its DLLs on the PATH.
 - If the build fails, stop and report the error. Don't use an older build.
 
 ## 2. Find the outdated figures

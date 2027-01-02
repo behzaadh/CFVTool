@@ -8,6 +8,8 @@
 #ifndef CFVTOOL_SOLVER_OPTIONS_H
 #define CFVTOOL_SOLVER_OPTIONS_H
 
+#include <string>
+
 namespace CFVTool
 {
 
@@ -28,7 +30,7 @@ namespace CFVTool
     {
         Automatic, ///< Direct: MKL if the library is built with it, otherwise Eigen. Iterative: Eigen.
         Eigen,     ///< Direct: `SparseLU`. Iterative: BiCGSTAB.
-        MKL        ///< Direct: PARDISO. Iterative: FGMRES. Both use several threads. Needs `CFVTOOL_ENABLE_MKL`.
+        MKL        ///< Direct: PARDISO. Iterative: FGMRES. Both use several threads. Needs Intel oneMKL, see `hasMKL`.
     };
 
     /** @brief Approximate inverse that speeds up the iterative solver. */
@@ -67,8 +69,26 @@ namespace CFVTool
         /** @} */
     };
 
-    /** @brief True if the library is built with `CFVTOOL_ENABLE_MKL`. */
+    /**
+     * @brief True if Intel oneMKL was found on this computer.
+     *
+     * CFVTool is built without oneMKL and searches it when a solver or this function needs it for the
+     * first time, in this order:
+     * 1. the folder in the environment variable `CFVTOOL_MKL` (the value `off` switches oneMKL off),
+     * 2. the folder of `setMKLFolder`,
+     * 3. `MKLROOT`, and then `PATH` (Windows) or `LD_LIBRARY_PATH` (Linux),
+     * 4. the standard folder of the installer of Intel.
+     *
+     * Always false on macOS, and if the library is built with `CFVTOOL_ENABLE_MKL=OFF`.
+     */
     bool hasMKL();
+    /**
+     * @brief Folder with the library `mkl_rt` of Intel oneMKL, if it is not in one of the usual places.
+     *
+     * Call this before the first solver. It has no effect if oneMKL is already in use.
+     * @param folder Path in UTF-8.
+     */
+    void setMKLFolder(const std::string &folder);
     /** @brief True if the library is built with `CFVTOOL_ENABLE_OPENMP`. */
     bool hasOpenMP();
 

@@ -13,13 +13,11 @@
 #include "solvers/SolvePDE.hpp"
 #include "fields/FieldVariables.hpp"
 #include "internal/GridGeometry.hpp"
+#include "internal/MklSolvers.hpp"
 #include "internal/SparseAssembly.hpp"
 
 #include <Eigen/IterativeLinearSolvers>
 #include <Eigen/SparseLU>
-#ifdef CFVTOOL_ENABLE_MKL
-#include "internal/MklSolvers.hpp"
-#endif
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -64,7 +62,6 @@ namespace CFVTool
             return (A * x - b).norm() / (size > 0.0 ? size : 1.0);
         }
 
-#ifdef CFVTOOL_ENABLE_MKL
         VectorXd solveDirectMkl(internal::PardisoSolver &pardiso, const SpMat &A, const VectorXd &b)
         {
             const VectorXd x = pardiso.solve(A, b);
@@ -75,7 +72,6 @@ namespace CFVTool
             }
             return x;
         }
-#endif
 
         /** @brief `Eigen::SparseLU`. Keeps its factors and uses them again for the same matrix. */
         class EigenDirectSolver
@@ -156,7 +152,6 @@ namespace CFVTool
 
         VectorXd solveIterative(const SpMat &A, const VectorXd &b, const SolverOptions &options)
         {
-#ifdef CFVTOOL_ENABLE_MKL
             if (options.library == SolverLibrary::MKL)
             {
                 int iterations = 0;
@@ -164,7 +159,6 @@ namespace CFVTool
                 checkConvergence(A, x, b, options, iterations);
                 return x;
             }
-#endif
             if (options.preconditioner == Preconditioner::Diagonal)
             {
                 Eigen::BiCGSTAB<RowMajorMatrix> solver;
@@ -177,15 +171,6 @@ namespace CFVTool
         }
 
     } // namespace
-
-    bool hasMKL()
-    {
-#ifdef CFVTOOL_ENABLE_MKL
-        return true;
-#else
-        return false;
-#endif
-    }
 
     bool hasOpenMP()
     {
@@ -203,18 +188,14 @@ namespace CFVTool
             throw std::invalid_argument("setSolverThreads: at least one thread is needed");
         }
         Eigen::setNbThreads(threads);
-#ifdef CFVTOOL_ENABLE_MKL
         internal::setMklThreads(threads);
-#endif
     }
 
     struct PDESolver::State
     {
         SolverOptions options;
         EigenDirectSolver direct;
-#ifdef CFVTOOL_ENABLE_MKL
         internal::PardisoSolver pardiso;
-#endif
 
         VectorXd solveScaled(const SpMat &A, const VectorXd &b)
         {
@@ -222,12 +203,11 @@ namespace CFVTool
             {
                 return solveIterative(A, b, options);
             }
-#ifdef CFVTOOL_ENABLE_MKL
-            if (options.library != SolverLibrary::Eigen && A.rows() >= 500)
+            // The size comes first, so that small systems do not load oneMKL.
+            if (options.library != SolverLibrary::Eigen && A.rows() >= 500 && hasMKL())
             {
                 return solveDirectMkl(pardiso, A, b);
             }
-#endif
             return direct.solve(A, b);
         }
     };
@@ -236,7 +216,7 @@ namespace CFVTool
     {
         if (options.library == SolverLibrary::MKL && !hasMKL())
         {
-            throw std::invalid_argument("solveLinearSystem: built without MKL; configure with CFVTOOL_ENABLE_MKL=ON");
+            throw std::invalid_argument("solveLinearSystem: Intel oneMKL was not found; install it or choose another library");
         }
         state_->options = options;
     }
@@ -247,20 +227,12 @@ namespace CFVTool
 
     int PDESolver::analysisCount() const
     {
-#ifdef CFVTOOL_ENABLE_MKL
         return state_->pardiso.analysisCount();
-#else
-        return 0;
-#endif
     }
 
     int PDESolver::factorizationCount() const
     {
-#ifdef CFVTOOL_ENABLE_MKL
         return state_->direct.factorizationCount() + state_->pardiso.factorizationCount();
-#else
-        return state_->direct.factorizationCount();
-#endif
     }
 
     VectorXd PDESolver::solveLinearSystem(const SpMat &M, const VectorXd &RHS)

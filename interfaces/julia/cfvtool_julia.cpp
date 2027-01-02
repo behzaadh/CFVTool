@@ -399,6 +399,12 @@ CFV_EXPORT void cfv_moveMatrix(SpMat *M, std::int64_t *starts, std::int64_t *ind
 CFV_EXPORT int cfv_hasMKL() { return hasMKL() ? 1 : 0; }
 CFV_EXPORT int cfv_hasOpenMP() { return hasOpenMP() ? 1 : 0; }
 
+CFV_EXPORT int cfv_setMKLFolder(const char *folder)
+{
+    return guarded([&]
+                   { setMKLFolder(folder); });
+}
+
 CFV_EXPORT int cfv_setSolverThreads(std::int64_t threads)
 {
     return guarded([&]

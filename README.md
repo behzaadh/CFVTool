@@ -25,20 +25,32 @@ with the boundary condition $A \partial\phi/\partial x + B \phi = C$ on every si
 - **Coefficients:** constant or different in every cell, with harmonic, arithmetic, geometric, upwind and TVD averages on the faces
 - **Boundary conditions:** fixed value, fixed gradient, mixed (Robin) and periodic
 - **Coupled equations:** several unknowns in one system, for example pressure and saturation with Newton iterations
-- **Linear solvers:** direct and iterative, on several threads with Intel oneMKL or OpenMP
+- **Linear solvers:** direct and iterative, on several threads if Intel oneMKL is installed
 - **Porous media:** relative permeability, capillary pressure and random permeability fields
 - **Fluid properties (optional):** water and steam (IAPWS-IF97), CO2, brine and nitrogen
 - **Output:** VTK files for [ParaView](https://www.paraview.org/), and interactive plots with Qt (optional)
 
-## Get started
+## Use it without compiling
 
-You need CMake 3.14 or later and a C++17 compiler. Visual Studio 2022 and MinGW (GCC 13 and 15) are tested on Windows, and GCC 15 on Linux. On Ubuntu, `sudo apt install build-essential cmake` installs both. Eigen is included as a zip file:
+You don't need to know C++ or CMake to use CFVTool. In Python 3.10 or later, on Windows, Linux or macOS:
+
+```bash
+python -m pip install cfvtool4py
+```
+
+On Windows and Linux, `python -m pip install "cfvtool4py[mkl]"` also installs Intel oneMKL, for large problems on several processor cores.
+
+For C++, download the zip file for your system from the [latest release](https://github.com/behzaadh/CFVTool/releases/latest). It contains the compiled library and a small project to start with.
+
+**[Step-by-step instructions](https://behzaadh.github.io/CFVTool/getting_started/ready_packages.html)** show everything from installing Python or a compiler to your first picture. MATLAB and Julia have no ready package yet: build them from the source code, as described in [interfaces](interfaces/README.md).
+
+## Build from the source code
+
+You need CMake 3.14 or later and a C++17 compiler. Visual Studio 2022 and MinGW (GCC 13 and 15) are tested on Windows, and GCC 15 on Linux. On Ubuntu, `sudo apt install build-essential cmake` installs both. Eigen is included:
 
 ```bash
 git clone https://github.com/behzaadh/CFVTool.git
-cd CFVTool/3rdParty
-cmake -E tar xf eigen-5.0.0.zip
-cd ..
+cd CFVTool
 cmake -B build -S .
 cmake --build build --config Release
 ctest --test-dir build -C Release
@@ -46,7 +58,7 @@ ctest --test-dir build -C Release
 
 The first configuration downloads GoogleTest. Without internet access, add `-DCFVTOOL_BUILD_TESTS=OFF`.
 
-In VS Code, `Ctrl+Shift+B` builds the library and **Tasks: Run Test Task** runs the unit tests, on Windows and on Linux. The [tasks](.vscode/tasks.json) for GCC work on both systems (on Windows with MinGW), those for MSVC only on Windows. Extract Eigen first, as above.
+In VS Code, `Ctrl+Shift+B` builds the library and **Tasks: Run Test Task** runs the unit tests, on Windows and on Linux. The [tasks](.vscode/tasks.json) for GCC work on both systems (on Windows with MinGW), those for MSVC only on Windows.
 
 ### Your first simulation
 
@@ -88,14 +100,18 @@ int main()
 
 ### Use it in your CMake project
 
-Put CFVTool in a folder of your project, with Eigen extracted, and add to your `CMakeLists.txt`:
+CMake can download and build CFVTool together with your program. Add to your `CMakeLists.txt`:
 
 ```cmake
-set(CFVTOOL_BUILD_TESTS OFF)
-add_subdirectory(CFVTool EXCLUDE_FROM_ALL)
+include(FetchContent)
+FetchContent_Declare(CFVTool GIT_REPOSITORY https://github.com/behzaadh/CFVTool.git GIT_TAG main)
+FetchContent_MakeAvailable(CFVTool)
+
 add_executable(my_simulation main.cpp)
-target_link_libraries(my_simulation PRIVATE CFVTool)
+target_link_libraries(my_simulation PRIVATE CFVTool::CFVTool)
 ```
+
+If CFVTool is already in a folder of your project, `add_subdirectory(CFVTool)` replaces the three lines. With an installed or downloaded library, use `find_package(CFVTool)` as in [cmake/example](cmake/example/CMakeLists.txt).
 
 Build your project in Release mode: without optimization, the solvers are many times slower.
 
@@ -163,7 +179,7 @@ phi = cfv.solvePDE(mesh, M, rhs)
 print(phi.interior)                            # NumPy array of 50 x 50 values
 ```
 
-The [interfaces](interfaces/README.md) folder explains how to build them and has the same example for MATLAB and Julia.
+The [interfaces](interfaces/README.md) folder explains how to install or build them and has the same example for MATLAB and Julia.
 
 ### Is the C++ backend faster than the original toolboxes?
 
@@ -179,11 +195,11 @@ The original toolboxes and the last row use the number of threads that was faste
 
 ## Build options
 
-All of these are off by default, except the tests. Add them to the first `cmake` command, for example `-DCFVTOOL_ENABLE_MKL=ON`.
+These are off by default, unless the table says something else. Add them to the first `cmake` command, for example `-DCFVTOOL_BUILD_PYTHON=ON`.
 
 | Option | Adds | Needs |
 |--------|------|-------|
-| `CFVTOOL_ENABLE_MKL` | The solvers PARDISO (direct) and FGMRES (iterative) on several threads | [Intel oneMKL](https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html) |
+| `CFVTOOL_ENABLE_MKL` (on) | The solvers PARDISO (direct) and FGMRES (iterative) on several threads, if oneMKL is installed where the program runs | Nothing to build; later [Intel oneMKL](https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html) |
 | `CFVTOOL_ENABLE_OPENMP` | Several threads for the iterative solver BiCGSTAB | Compiler with OpenMP |
 | `CFVTOOL_ENABLE_FLUID_PROPERTIES` | [Steam tables](src/physics/SteamTables.hpp) and [CO2, brine and nitrogen](src/physics/FluidProperties.hpp) | – |
 | `CFVTOOL_ENABLE_QT_GRAPHS` | [Interactive plots](docs/visualization.md#qt-graphs-optional-interactive) | Qt 6.8+ with Qt Graphs, CMake 3.25+ |
@@ -192,6 +208,7 @@ All of these are off by default, except the tests. Add them to the first `cmake`
 | `CFVTOOL_BUILD_JULIA` | [Julia package](interfaces/README.md#julia) | Julia 1.10+ |
 | `CFVTOOL_BUILD_PROFILING` | Programs that [measure the solvers](profiling/README.md) | Python for the scripts |
 | `CFVTOOL_BUILD_TESTS` (on) | Unit tests | GoogleTest (downloaded) |
+| `CFVTOOL_BUILD_EXAMPLES` (on) | The programs in [Examples](Examples) | – |
 
 With GCC or Clang, the default is an optimized build. Use `-DCMAKE_BUILD_TYPE=Debug` to also check array indices; with Visual Studio, build with `--config Debug`.
 

@@ -1,0 +1,167 @@
+name: Release packages
+
+# Builds and tests the packages for users who do not want to compile CFVTool.
+#
+# - A tag such as v1.0.0 uploads the Python packages to PyPI and makes a draft of the release on GitHub.
+#   The tag must be the version in CMakeLists.txt.
+# - "Run workflow" on the page Actions only builds the packages (or uploads them to TestPyPI as a trial).
+#   They are at the bottom of the page of the run.
+#
+# What the owner of the repository has to do once: .github/RELEASING.md
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      testpypi:
+        description: Upload the Python packages to TestPyPI
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Compare the tag with the version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^project(CFVTool VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          echo "CMakeLists.txt: $version, tag: $GITHUB_REF_NAME"
+          test "v$version" = "$GITHUB_REF_NAME"
+
+  wheels:
+    name: Python on ${{ matrix.os }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pypa/cibuildwheel@v4.4.0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-${{ matrix.os }}
+          path: wheelhouse/*.whl
+
+  sdist:
+    name: Python source package
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install build twine
+      - run: python -m build --sdist
+      - run: twine check --strict dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-source
+          path: dist/*.tar.gz
+
+  mkl:
+    name: Python with oneMKL on ${{ matrix.os }}
+    needs: wheels
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-${{ matrix.os }}
+          path: dist
+      - run: pip install --find-links dist "cfvtool4py[mkl]"
+      - run: python -c "import cfvtool4py; assert cfvtool4py.hasMKL()"
+      - run: python interfaces/python/test_cfvtool4py.py
+
+  cpp:
+    name: C++ library for ${{ matrix.platform }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: windows-msvc-x64, os: windows-2022, configs: "Release;Debug" }
+          - { platform: windows-mingw-x64, os: windows-2022, generator: MinGW Makefiles }
+          - { platform: linux-x64, os: ubuntu-22.04 }
+          - { platform: macos, os: macos-15 }
+    env:
+      CMAKE_GENERATOR: ${{ matrix.generator }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build, test and pack
+        shell: bash
+        run: |
+          if [ -z "$CMAKE_GENERATOR" ]; then unset CMAKE_GENERATOR; fi
+          cmake "-DPLATFORM=${{ matrix.platform }}" "-DCONFIGS=${{ matrix.configs || 'Release' }}" \
+                -P cmake/package.cmake
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cpp-${{ matrix.platform }}
+          path: dist/*.zip
+
+  testpypi:
+    name: Upload to TestPyPI
+    if: inputs.testpypi
+    needs: [wheels, sdist, mkl]
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: python-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    name: Upload to PyPI
+    if: github.event_name == 'push'
+    needs: [wheels, sdist, mkl, cpp]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: python-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+
+  github:
+    name: Draft of the GitHub release
+    if: github.event_name == 'push'
+    needs: [wheels, sdist, mkl, cpp]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "CFVTool ${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}

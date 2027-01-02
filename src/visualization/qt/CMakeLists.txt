@@ -20,12 +20,12 @@ target_link_libraries(CFVToolQtGraphs
 
 target_compile_definitions(CFVToolQtGraphs PUBLIC CFVTOOL_QT_GRAPHS)
 
-# PATH for the tests in Tests/ and Examples/. Windows searches it for the DLLs of Qt and MKL. Other
+# PATH for the tests in Tests/ and Examples/. Windows searches it for the DLLs of Qt. Other
 # systems find the libraries without it (RPATH), and separate the folders with ":" instead of ";".
 set(path "$ENV{PATH}")
 if(WIN32)
     get_filename_component(qt_bin_dir "${Qt6Core_DIR}/../../../bin" ABSOLUTE)
-    set(path "${qt_bin_dir};${CFVTOOL_RUNTIME_DIRS};${path}")
+    set(path "${qt_bin_dir};${path}")
 endif()
 set(CFVTOOL_QT_TEST_PATH "${path}" CACHE INTERNAL "PATH of the Qt tests")
 

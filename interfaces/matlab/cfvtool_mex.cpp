@@ -552,6 +552,8 @@ namespace
                                   }}},
             {"hasMKL", {0, 0, [](const Inputs &) -> Outputs
                         { return {mxCreateLogicalScalar(hasMKL())}; }}},
+            {"setMKLFolder", {1, 1, [](const Inputs &in) -> Outputs
+                              { setMKLFolder(toText(in[0])); return {}; }}},
             {"hasOpenMP", {0, 0, [](const Inputs &) -> Outputs
                            { return {mxCreateLogicalScalar(hasOpenMP())}; }}},
 

@@ -1,6 +1,6 @@
 /**
  * @file MklSolvers.hpp
- * @brief Linear solvers of Intel oneMKL. Used only if `CFVTOOL_ENABLE_MKL` is on.
+ * @brief Linear solvers of Intel oneMKL. Call them only if `hasMKL()` is true.
  */
 
 #ifndef CFVTOOL_INTERNAL_MKL_SOLVERS_H
@@ -54,6 +54,7 @@ namespace CFVTool
          */
         VectorXd solveFgmres(const SpMat &A, const VectorXd &b, const SolverOptions &options, int &iterations);
 
+        /** @brief Does nothing without oneMKL. */
         void setMklThreads(int threads);
 
     } // namespace internal

@@ -91,7 +91,7 @@ Docs: `cmake --build build --target doc` (requires Doxygen)
 ## Dependencies
 
 - **C++17** compiler
-- **Eigen 5** — unzip `3rdParty/eigen-5.0.0.zip` into `3rdParty/eigen-5.0.0/`
+- **Eigen 5** — included; CMake extracts `3rdParty/eigen-5.0.0.zip`
 - **Google Test** — fetched automatically for unit tests
 - **Doxygen** — optional, for this documentation
 

@@ -29,7 +29,7 @@ Before invoking any solver, `solveLinearSystem` automatically performs **row and
 | Scenario | Recommended Solver | Why? |
 |---|---|---|
 | 1D and small 2D problems | **Direct** (the default) | No settings, and not sensitive to large differences in permeability |
-| 2D, library built with MKL | **Direct** (`PARDISO`, the default with MKL) | Fastest solver in the benchmark below, and the only one that gains much from several threads |
+| 2D, with Intel oneMKL installed | **Direct** (`PARDISO`, the default with MKL) | Fastest solver in the benchmark below, and the only one that gains much from several threads |
 | Larger 2D problems without MKL | **Iterative** (`BiCGSTAB` + `ILUT`) | 2.4× faster than `SparseLU` in the benchmark below (62,500 cells) |
 | Many time steps with the same matrix | **Direct**, in one `PDESolver` | Factorizes only once (16× faster on a mesh of 300 × 150 cells) |
 | Many time steps, new values in the matrix | **`PARDISO`**, in one `PDESolver` | Analyses the matrix only once (2× faster in the benchmark) |

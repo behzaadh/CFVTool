@@ -35,7 +35,8 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `discretization/Discretization.cpp` | All `*Term` operators and flux limiters |
 | `discretization/RhieChow.cpp` | `RhieChow` face velocities |
 | `solvers/SolvePDE.cpp` | `solveLinearSystem`, `solvePDE`, `PDESolver`, `solveExplicitPDE` |
-| `solvers/MklSolvers.cpp` | PARDISO and FGMRES of Intel oneMKL; only with `CFVTOOL_ENABLE_MKL` |
+| `solvers/MklSolvers.cpp` | PARDISO and FGMRES of Intel oneMKL |
+| `solvers/MklLibrary.cpp` | Searches and loads oneMKL when the program runs |
 | `solvers/BlockSystem.cpp` | `blockMatrix`, `blockVector`, `splitCells`, `solveBlockPDE` |
 | `physics/TwoPhaseFlow.cpp` | Corey relative permeability, Brooks-Corey capillary pressure |
 | `physics/RandomField.cpp` | `field2d` random permeability |

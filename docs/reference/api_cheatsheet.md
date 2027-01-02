@@ -73,6 +73,7 @@ All `createMesh*` wrappers expose the mesh struct as `.MS` (type `MeshStructure`
 | `solveExplicitPDE(phi_old, dt, rhs, BC [, alfa])` | Forward Euler explicit step + ghost refresh |
 | `blockMatrix({{M11, M12}, ...})` / `blockVector(...)` | Assembles coupled multi-PDE sparse systems |
 | `solveBlockPDE(mesh, M, b, options)` | Solves coupled block system, returning `std::vector<CellVariable>` |
-| `setSolverThreads(n)` / `hasMKL()` / `hasOpenMP()` | Parallel thread control & build capability queries |
+| `setSolverThreads(n)` / `hasMKL()` / `hasOpenMP()` | Number of threads; is oneMKL installed, and is the library built with OpenMP? |
+| `setMKLFolder(folder)` | Folder of oneMKL, if it is in an unusual place |
 | `exportVtu(mesh, phi, path [, VtuFormat::Binary])` | Single-field VTK XML export for ParaView |
 | `VtuWriter` | Multi-field VTK XML writer (`writeGrid`, `writeCellScalar`, `close`) |

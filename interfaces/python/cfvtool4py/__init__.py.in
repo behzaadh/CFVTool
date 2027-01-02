@@ -2,10 +2,27 @@
 
 import os
 
-# Python on Windows does not search the PATH for the DLLs of oneMKL and OpenMP. The folders come from CMake.
+# Python on Windows does not search the PATH for the DLL of OpenMP. The folder comes from CMake.
 for _folder in filter(None, r"@CFVTOOL_RUNTIME_DIRS@".split(";")):
     if os.name == "nt" and os.path.isdir(_folder):
         os.add_dll_directory(_folder)
-        os.environ["PATH"] = _folder + os.pathsep + os.environ.get("PATH", "")  # MKL itself searches the PATH
 
 from ._cfvtool4py import *  # noqa: E402,F401,F403
+from ._cfvtool4py import __version__, setMKLFolder  # noqa: E402,F401
+
+
+def _use_mkl_of_python():
+    """Use the oneMKL of pip or conda, if this Python has it. It is loaded with the first large system."""
+    from glob import escape, glob
+    import site
+    import sys
+
+    # Windows: <Python>/Library/bin, other systems: <Python>/lib
+    for folder in (sys.prefix, sys.base_prefix, site.getuserbase()):
+        folder = os.path.join(folder, *(("Library", "bin") if os.name == "nt" else ("lib",)))
+        if glob(os.path.join(escape(folder), "*mkl_rt*")):
+            setMKLFolder(folder)
+            return
+
+
+_use_mkl_of_python()

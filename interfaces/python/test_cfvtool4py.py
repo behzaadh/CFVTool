@@ -139,6 +139,7 @@ class TestPython(unittest.TestCase):
                     with self.subTest(library=library, solver=solver, threads=threads):
                         phi, _, _ = poisson(mesh, library=library, solver=solver, tolerance=1e-12)
                         np.testing.assert_allclose(phi.value, reference, atol=1e-8)
+        cfv.setMKLFolder("a folder that does not exist")  # other places are searched too
         if not cfv.hasMKL():
             with self.assertRaises(ValueError):
                 poisson(mesh, library=cfv.SolverLibrary.MKL)

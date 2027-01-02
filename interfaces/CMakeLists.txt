@@ -15,6 +15,7 @@ if(CFVTOOL_BUILD_PYTHON)
     endif()
     pybind11_add_module(cfvtool4py python/cfvtool4py.cpp)
     target_link_libraries(cfvtool4py PRIVATE CFVTool)
+    target_compile_definitions(cfvtool4py PRIVATE CFVTOOL_VERSION="${PROJECT_VERSION}")
     if(CFVTOOL_ENABLE_FLUID_PROPERTIES)
         target_compile_definitions(cfvtool4py PRIVATE CFVTOOL_ENABLE_FLUID_PROPERTIES)
     endif()
@@ -27,6 +28,10 @@ if(CFVTOOL_BUILD_PYTHON)
         OUTPUT_NAME _cfvtool4py
         LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/python/cfvtool4py$<0:>")
     configure_file(python/cfvtool4py/__init__.py.in "${PROJECT_BINARY_DIR}/python/cfvtool4py/__init__.py" @ONLY)
+    # Files of the package for pip, see pyproject.toml
+    install(TARGETS cfvtool4py DESTINATION cfvtool4py COMPONENT python EXCLUDE_FROM_ALL)
+    install(FILES "${PROJECT_BINARY_DIR}/python/cfvtool4py/__init__.py"
+        DESTINATION cfvtool4py COMPONENT python EXCLUDE_FROM_ALL)
 
     add_test(NAME TestPython
         COMMAND ${CMAKE_COMMAND} -E env "PYTHONPATH=${PROJECT_BINARY_DIR}/python"
@@ -102,4 +107,9 @@ if(CFVTOOL_BUILD_JULIA)
     endif()
 endif()
 
-cfvtool_set_test_path()
+get_property(tests DIRECTORY PROPERTY TESTS)
+if(CFVTOOL_RUNTIME_DIRS AND tests)
+    set(path ${CFVTOOL_RUNTIME_DIRS} $ENV{PATH})
+    string(REPLACE ";" "\\;" path "${path}")
+    set_tests_properties(${tests} PROPERTIES ENVIRONMENT "PATH=${path}")
+endif()

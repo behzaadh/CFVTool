@@ -4,6 +4,7 @@ FetchContent_Declare(
     URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 set(TEST_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -27,6 +28,9 @@ cfvtool_add_test(TestOperators test_operators.cpp)
 cfvtool_add_test(TestGeometry test_geometry.cpp)
 cfvtool_add_test(TestFieldOperations test_field_operations.cpp)
 cfvtool_add_test(TestCoupledSystems test_coupled_systems.cpp)
+# The same tests on a computer with oneMKL, but without using it
+add_test(NAME TestCoupledSystems_without_MKL COMMAND TestCoupledSystems)
+set_tests_properties(TestCoupledSystems_without_MKL PROPERTIES LABELS "unit" ENVIRONMENT "CFVTOOL_MKL=off")
 cfvtool_add_test(TestTwoPhaseFlow test_two_phase_flow.cpp)
 cfvtool_add_test(TestRandomField test_random_field.cpp)
 cfvtool_add_test(TestVtuWriter test_vtu_writer.cpp)
@@ -61,5 +65,3 @@ if(_cfvtool_test_targets AND NOT TARGET run_tests)
         COMMENT "Building and running all Google Test (unit) tests"
         USES_TERMINAL)
 endif()
-
-cfvtool_set_test_path()

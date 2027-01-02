@@ -16,7 +16,7 @@ export MeshStructure, createMesh1D, createMeshCylindrical1D, createMeshSpherical
     diffusionTerm, convectionTerm, convectionUpwindTerm, convectionTvdTerm, convectionTvdRHS, transientTerm,
     linearSourceTerm, constantSourceTerm, gradientTerm, gradientCellTerm, divergenceTerm, ddtTerm, RhieChow,
     SolverOptions, PDESolver, solvePDE, solveLinearSystem, solveBlockPDE, splitCells, solveExplicitPDE,
-    analysisCount, factorizationCount, setSolverThreads, hasMKL, hasOpenMP, hasFluidProperties,
+    analysisCount, factorizationCount, setSolverThreads, hasMKL, setMKLFolder, hasOpenMP, hasFluidProperties,
     exportVtu, field2d, sw_normalized, krw, kro, dkrwdsw, dkrodsw, pc_drain, dpc_drain, pc_imb, dpc_imb,
     sw_zero_pc_imb
 

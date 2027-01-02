@@ -1,18 +1,28 @@
 cmake_minimum_required(VERSION 3.14)
 
-project(CFVTool VERSION 1.0.0 LANGUAGES CXX)
-
-# Without a build type GCC and Clang do not optimize, which makes the solver about 25 times slower.
+# Without a build type GCC and Clang do not optimize, which makes the solver about 25 times slower. This must be
+# before project(), which chooses Debug for the compiler of Visual Studio with Ninja or NMake.
 # Visual Studio and Xcode ignore this variable: use `cmake --build <dir> --config Release`.
-get_property(CFVTOOL_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND NOT CFVTOOL_MULTI_CONFIG AND NOT CMAKE_BUILD_TYPE)
-    message(STATUS "No build type given — using Release")
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CMAKE_BUILD_TYPE AND NOT DEFINED ENV{CMAKE_BUILD_TYPE})
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
 endif()
 
+project(CFVTool VERSION 1.0.0 LANGUAGES CXX)
+
+# As part of another project (FetchContent or add_subdirectory), only the library is built by default.
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(CFVTOOL_TOP_LEVEL ON)
+else()
+    set(CFVTOOL_TOP_LEVEL OFF)
+endif()
+
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/3rdParty/eigen-5.0.0/CMakeLists.txt")
-    message(FATAL_ERROR
-        "Eigen 5.0.0 not found. Extract 3rdParty/eigen-5.0.0.zip to 3rdParty/eigen-5.0.0/")
+    message(STATUS "Extracting Eigen to 3rdParty/eigen-5.0.0")
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E tar xf eigen-5.0.0.zip
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/3rdParty" RESULT_VARIABLE CFVTOOL_EIGEN_RESULT)
+    if(NOT CFVTOOL_EIGEN_RESULT EQUAL 0)
+        message(FATAL_ERROR "Could not extract 3rdParty/eigen-5.0.0.zip to 3rdParty/eigen-5.0.0")
+    endif()
 endif()
 
 add_subdirectory("${PROJECT_SOURCE_DIR}/3rdParty/eigen-5.0.0" EXCLUDE_FROM_ALL)
@@ -28,6 +38,8 @@ set(CFVTool_SOURCES
     src/discretization/Discretization.cpp
     src/discretization/RhieChow.cpp
     src/solvers/SolvePDE.cpp
+    src/solvers/MklLibrary.cpp
+    src/solvers/MklSolvers.cpp
     src/solvers/BlockSystem.cpp
     src/physics/TwoPhaseFlow.cpp
     src/physics/RandomField.cpp
@@ -49,10 +61,11 @@ option(CFVTOOL_ENABLE_OPENMP
     OFF)
 
 option(CFVTOOL_ENABLE_MKL
-    "Add the multi-threaded solvers PARDISO (direct) and FGMRES (iterative) of Intel oneMKL"
-    OFF)
+    "Use the multi-threaded solvers PARDISO (direct) and FGMRES (iterative) if Intel oneMKL is installed"
+    ON)
 
-option(CFVTOOL_BUILD_TESTS "Build the Google Test suite" ON)
+option(CFVTOOL_BUILD_TESTS "Build the Google Test suite" ${CFVTOOL_TOP_LEVEL})
+option(CFVTOOL_BUILD_EXAMPLES "Build the programs in Examples/" ${CFVTOOL_TOP_LEVEL})
 option(CFVTOOL_BUILD_PYTHON "Build the Python module cfvtool4py (requires pybind11)" OFF)
 option(CFVTOOL_BUILD_MATLAB "Build the MATLAB package cfvtool (requires MATLAB R2018a or later)" OFF)
 option(CFVTOOL_BUILD_JULIA "Build the Julia package CFVTool" OFF)
@@ -73,8 +86,18 @@ else()
 endif()
 
 add_library(CFVTool ${LIB_TYPE} ${CFVTool_SOURCES})
-target_include_directories(CFVTool PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(CFVTool PUBLIC Eigen3::Eigen)
+add_library(CFVTool::CFVTool ALIAS CFVTool)
+target_include_directories(CFVTool PUBLIC
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>"
+    "$<INSTALL_INTERFACE:include/CFVTool>")
+# CFVToolConfig.cmake makes the target CFVTool::Eigen for projects that use the installed library.
+target_link_libraries(CFVTool PUBLIC "$<BUILD_INTERFACE:Eigen3::Eigen>" "$<INSTALL_INTERFACE:CFVTool::Eigen>")
+target_compile_features(CFVTool PUBLIC cxx_std_17)
+# Eigen chooses the alignment of its memory from the compiler options, such as /arch:AVX2. A program with
+# other options than the library would crash, so both always use the same value.
+target_compile_definitions(CFVTool PUBLIC EIGEN_MAX_ALIGN_BYTES=16)
+# Visual Studio needs separate libraries for Debug and Release, and both can be in the same folder.
+set_target_properties(CFVTool PROPERTIES DEBUG_POSTFIX d)
 target_compile_definitions(CFVTool PRIVATE CFVTOOL_LIBRARY)
 
 if(CFVTOOL_ENABLE_OPENMP)
@@ -86,55 +109,17 @@ else()
     message(STATUS "CFVTOOL_ENABLE_OPENMP=OFF — iterative solver runs on one thread")
 endif()
 
+# oneMKL is loaded when a program runs, so nothing of it is needed here. See src/solvers/MklLibrary.cpp.
+target_link_libraries(CFVTool PRIVATE ${CMAKE_DL_LIBS})
 if(CFVTOOL_ENABLE_MKL)
-    # The default folder of the Intel installer is searched too, so setvars is not needed.
-    set(CFVTOOL_MKL_HINTS "${MKLROOT}" "$ENV{MKLROOT}" "$ENV{ProgramFiles\(x86\)}/Intel/oneAPI/mkl/latest"
-        /opt/intel/oneapi/mkl/latest)
-    # mkl_rt is the single library of oneMKL that works with every compiler.
-    find_path(CFVTOOL_MKL_INCLUDE_DIR mkl_pardiso.h
-        HINTS ${CFVTOOL_MKL_HINTS} PATH_SUFFIXES include include/mkl)
-    find_library(CFVTOOL_MKL_LIBRARY mkl_rt
-        HINTS ${CFVTOOL_MKL_HINTS} PATH_SUFFIXES lib lib/intel64)
-    if(NOT CFVTOOL_MKL_INCLUDE_DIR OR NOT CFVTOOL_MKL_LIBRARY)
-        message(FATAL_ERROR "CFVTOOL_ENABLE_MKL=ON, but Intel oneMKL was not found. "
-            "Run its setvars script first or pass -DMKLROOT=<folder with include and lib>.")
-    endif()
-    target_sources(CFVTool PRIVATE src/solvers/MklSolvers.cpp)
-    target_include_directories(CFVTool PRIVATE "${CFVTOOL_MKL_INCLUDE_DIR}")
-    target_link_libraries(CFVTool PRIVATE "${CFVTOOL_MKL_LIBRARY}")
     target_compile_definitions(CFVTool PRIVATE CFVTOOL_ENABLE_MKL)
-    if(WIN32)
-        # Programs need the DLLs of MKL and of the Intel OpenMP runtime on the PATH. CTest adds them.
-        get_filename_component(CFVTOOL_MKL_LIB_DIR "${CFVTOOL_MKL_LIBRARY}" DIRECTORY)
-        file(GLOB CFVTOOL_MKL_DLL "${CFVTOOL_MKL_LIB_DIR}/../bin/mkl_rt*.dll" "${CFVTOOL_MKL_LIB_DIR}/../../bin/mkl_rt*.dll")
-        find_file(CFVTOOL_INTEL_OPENMP_DLL libiomp5md.dll
-            HINTS "$ENV{CMPLR_ROOT}/bin" "${CFVTOOL_MKL_LIB_DIR}/../../../compiler/latest/bin" "${CFVTOOL_MKL_LIB_DIR}/../bin")
-        foreach(dll IN LISTS CFVTOOL_MKL_DLL CFVTOOL_INTEL_OPENMP_DLL)
-            if(EXISTS "${dll}")
-                get_filename_component(dll "${dll}" REALPATH)
-                get_filename_component(dll "${dll}" DIRECTORY)
-                list(APPEND CFVTOOL_RUNTIME_DIRS "${dll}")
-            endif()
-        endforeach()
-        list(REMOVE_DUPLICATES CFVTOOL_RUNTIME_DIRS)
-        message(STATUS "MKL needs these folders on the PATH: ${CFVTOOL_RUNTIME_DIRS}")
-    endif()
-    message(STATUS "CFVTOOL_ENABLE_MKL=ON — direct solver is PARDISO, FGMRES is available")
+    message(STATUS "CFVTOOL_ENABLE_MKL=ON — uses Intel oneMKL if it is installed where the program runs")
 else()
-    message(STATUS "CFVTOOL_ENABLE_MKL=OFF — direct solver is Eigen SparseLU")
+    message(STATUS "CFVTOOL_ENABLE_MKL=OFF — direct solver is always Eigen SparseLU")
 endif()
 
-# Call at the end of a CMakeLists.txt that adds tests, so that they find the DLLs of MKL.
-function(cfvtool_set_test_path)
-    get_property(tests DIRECTORY PROPERTY TESTS)
-    if(CFVTOOL_RUNTIME_DIRS AND tests)
-        set(path ${CFVTOOL_RUNTIME_DIRS} $ENV{PATH})
-        string(REPLACE ";" "\\;" path "${path}")
-        set_tests_properties(${tests} PROPERTIES ENVIRONMENT "PATH=${path}")
-    endif()
-endfunction()
-
-install(TARGETS CFVTool
+# Installation: another project uses it with find_package(CFVTool) and the target CFVTool::CFVTool.
+install(TARGETS CFVTool EXPORT CFVToolTargets
     ARCHIVE DESTINATION lib
     LIBRARY DESTINATION lib
     RUNTIME DESTINATION bin)
@@ -152,6 +137,21 @@ if(CFVTOOL_ENABLE_FLUID_PROPERTIES)
         DESTINATION include/CFVTool/physics)
 endif()
 
+install(EXPORT CFVToolTargets NAMESPACE CFVTool:: DESTINATION lib/cmake/CFVTool)
+include(CMakePackageConfigHelpers)
+set(CFVTOOL_USES_OPENMP ${CFVTOOL_ENABLE_OPENMP})
+configure_package_config_file(cmake/CFVToolConfig.cmake.in "${PROJECT_BINARY_DIR}/CFVToolConfig.cmake"
+    INSTALL_DESTINATION lib/cmake/CFVTool)
+write_basic_package_version_file("${PROJECT_BINARY_DIR}/CFVToolConfigVersion.cmake" COMPATIBILITY SameMajorVersion)
+install(FILES "${PROJECT_BINARY_DIR}/CFVToolConfig.cmake" "${PROJECT_BINARY_DIR}/CFVToolConfigVersion.cmake"
+    DESTINATION lib/cmake/CFVTool)
+# The headers of CFVTool need Eigen, so the installation has its own copy.
+install(DIRECTORY 3rdParty/eigen-5.0.0/Eigen DESTINATION include/eigen3 PATTERN "CMakeLists.txt" EXCLUDE)
+file(GLOB CFVTOOL_EIGEN_LICENSES 3rdParty/eigen-5.0.0/COPYING.*)
+install(FILES ${CFVTOOL_EIGEN_LICENSES} DESTINATION share/doc/CFVTool/eigen)
+# A small project to start with
+install(DIRECTORY cmake/example DESTINATION .)
+
 enable_testing()
 
 add_subdirectory(doc)
@@ -167,7 +167,9 @@ endif()
 if(CFVTOOL_BUILD_TESTS)
     add_subdirectory(Tests)
 endif()
-add_subdirectory(Examples)
+if(CFVTOOL_BUILD_EXAMPLES)
+    add_subdirectory(Examples)
+endif()
 if(CFVTOOL_BUILD_PYTHON OR CFVTOOL_BUILD_MATLAB OR CFVTOOL_BUILD_JULIA)
     set_target_properties(CFVTool PROPERTIES POSITION_INDEPENDENT_CODE ON)
     add_subdirectory(interfaces)

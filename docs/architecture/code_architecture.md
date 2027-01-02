@@ -30,7 +30,7 @@ CFVTool is written so that **students can read the C++ source code next to their
 | `src/discretization/RhieChow.hpp/.cpp` | Collocated pressure–velocity coupling | `RhieChow` |
 | `src/solvers/SolvePDE.hpp/.cpp` | Equilibrated direct/iterative solve & factorization cache | `solveLinearSystem`, `solvePDE`, `PDESolver`, `solveExplicitPDE` |
 | `src/solvers/BlockSystem.hpp/.cpp` | Monolithic coupled PDE block assembly | `blockMatrix`, `blockVector`, `splitCells`, `solveBlockPDE` |
-| `src/solvers/MklSolvers.cpp` | Optional multi-threaded PARDISO & FGMRES | Built when `CFVTOOL_ENABLE_MKL=ON` |
+| `src/solvers/MklSolvers.cpp` | Multi-threaded PARDISO & FGMRES | Used if `MklLibrary.cpp` finds Intel oneMKL when the program runs |
 | `src/physics/` | Reservoir rock/fluid properties & steam tables | `krw`, `kro`, `pc_drain`, `field2d`, `SteamTables`, `FluidProperties` |
 | `src/visualization/` | Zero-dependency VTK XML writer & optional Qt Graphs | `exportVtu`, `VtuWriter`, `showScalarFieldQt` |
 | `src/internal/` | Compile-time coordinate metrics & direct CSC assembly | `GridGeometry`, `StaticGeometry`, `withGeometry`, `stencilMatrix`, `tvdCorrection` |

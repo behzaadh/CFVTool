@@ -4,6 +4,10 @@ CFVTool provides native bindings for **Python** (`cfvtool4py`), **MATLAB** (`cfv
 
 Full build instructions and test scripts live in [`interfaces/README.md`](https://github.com/behzaadh/CFVTool/blob/main/interfaces/README.md).
 
+:::{tip}
+For Python, you don't have to build anything: `pip install cfvtool4py`. See [](../getting_started/ready_packages.md).
+:::
+
 ## Building the Language Bindings
 
 ::::{tab-set}

@@ -54,10 +54,10 @@ The pressure system is difficult, because the permeability varies strongly. Thes
 
 ## Run it on your computer
 
-Build with both libraries, or leave out `CFVTOOL_ENABLE_MKL` to compare only the solvers of Eigen:
+Install Intel oneMKL first. To compare only the solvers of Eigen, add `-DCFVTOOL_ENABLE_MKL=OFF`:
 
 ```bash
-cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCFVTOOL_BUILD_PROFILING=ON -DCFVTOOL_ENABLE_OPENMP=ON -DCFVTOOL_ENABLE_MKL=ON
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCFVTOOL_BUILD_PROFILING=ON -DCFVTOOL_ENABLE_OPENMP=ON
 cmake --build build --config Release
 cmake --build build --config Release --target run_profiling
 python profiling/plot_profiling.py
@@ -71,7 +71,7 @@ For a quick look at one solver, start its program with the number of threads and
 build/profiling/mkl_direct 8 20
 ```
 
-On Windows, programs that use MKL need its DLL folders on the `PATH`; CMake prints them. To choose other numbers of threads, run `python profiling/run_profiling.py --help`.
+To choose other numbers of threads, run `python profiling/run_profiling.py --help`.
 
 ## MATLAB: C++ backend or original toolbox?
 
@@ -90,14 +90,14 @@ CFVTool can also be used from MATLAB, with the calculations in C++ ([interface](
 | C++ backend | BiCGSTAB (iterative) | 1 | 7.4 | 1.3 | 8.7 | 1.2 times faster |
 | C++ backend | SparseLU | 1 | 17.6 | 1.3 | 18.9 | 1.9 times slower |
 
-- **The solver decides.** Build the interface with `CFVTOOL_ENABLE_MKL`, and keep the solver between the time steps with `cfvtool.PDESolver`, as this script does.
+- **The solver decides.** Install Intel oneMKL, and keep the solver between the time steps with `cfvtool.PDESolver`, as this script does.
 - **Without MKL**, the interface solves with the backslash operator of MATLAB, so it is about as fast as the original. The iterative solver (`'solver', 'iterative'`) was slightly faster here. Avoid `'library', 'Eigen'` for the direct solver on large meshes.
 - **The rest of the simulation** is 1.3 to 1.7 times faster. The gain is limited because MATLAB still calculates the rock properties in both cases, and the interface copies fields and matrices between MATLAB and C++.
 - **A pure C++ program** needs 2.3 instead of 3.1 minutes with PARDISO on 8 threads.
 
 All runs need 835 time steps, and the final mean porosity agrees to seven digits. The computer is the one described above, and each case was run once. [results.csv](matlab/results.csv) has the exact numbers.
 
-To repeat the measurement, build the interface, start MATLAB with the DLL folders of MKL on the `PATH`, and run in the folder of this repository:
+To repeat the measurement, build the interface, start MATLAB, and run in the folder of this repository:
 
 ```matlab
 addpath profiling/matlab

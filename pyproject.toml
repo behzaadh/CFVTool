@@ -1,0 +1,79 @@
+# Python package cfvtool4py. "pip install ." builds it from this folder; the workflow
+# .github/workflows/release.yml builds the ready packages for PyPI.
+
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "cfvtool4py"
+dynamic = ["version"]
+description = "Finite-volume solver for convection, diffusion and reaction problems in 1D, 2D and 3D"
+readme = "interfaces/python/README.md"
+authors = [{ name = "Behzad Hosseinzadeh" }]
+license = "BSD-2-Clause"
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES.txt"]
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy"]
+keywords = ["finite volume", "PDE", "convection", "diffusion", "porous media", "heat transfer", "CFD"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.optional-dependencies]
+# Direct solver on several threads. Intel has no oneMKL for macOS and for ARM processors.
+mkl = ["mkl>=2021; sys_platform != 'darwin' and (platform_machine == 'x86_64' or platform_machine == 'AMD64')"]
+
+[project.urls]
+Homepage = "https://github.com/behzaadh/CFVTool"
+Documentation = "https://behzaadh.github.io/CFVTool/"
+Issues = "https://github.com/behzaadh/CFVTool/issues"
+
+[tool.scikit-build]
+minimum-version = "0.10"
+cmake.build-type = "Release"
+build.targets = ["cfvtool4py"]
+install.components = ["python"]
+wheel.packages = []
+sdist.include = ["3rdParty/eigen-5.0.0.zip"]
+sdist.exclude = [
+    ".claude", ".github", ".vscode", "3rdParty/eigen-5.0.0", "3rdParty/googletest-1.14.0.zip",
+    "docs", "interfaces/julia", "interfaces/matlab", "profiling", "Tests",
+]
+
+[tool.scikit-build.cmake.define]
+CFVTOOL_BUILD_PYTHON = "ON"
+CFVTOOL_BUILD_TESTS = "OFF"
+CFVTOOL_BUILD_EXAMPLES = "OFF"
+CFVTOOL_ENABLE_FLUID_PROPERTIES = "ON"
+
+# The version is the one in CMakeLists.txt.
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.regex"
+input = "CMakeLists.txt"
+regex = 'project\(CFVTool VERSION (?P<value>[0-9.]+)'
+
+[tool.cibuildwheel]
+build = "cp310-* cp311-* cp312-* cp313-* cp314-*"
+skip = "*-win32 *-manylinux_i686 *-musllinux_*"
+test-command = [
+    "python {project}/interfaces/python/test_cfvtool4py.py",
+    "python {project}/interfaces/python/example.py",
+]
+
+[tool.cibuildwheel.windows]
+before-build = "pip install delvewheel"
+# Python does not bring the C++ library of Visual Studio.
+repair-wheel-command = "delvewheel repair -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.macos]
+archs = ["x86_64", "arm64"]
+environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }

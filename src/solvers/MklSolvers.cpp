@@ -7,12 +7,11 @@
  */
 
 #include "internal/MklSolvers.hpp"
+#include "internal/MklLibrary.hpp"
 #include "internal/SparseAssembly.hpp"
 
-#include <Eigen/PardisoSupport>
-#include <mkl.h>
-
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -25,12 +24,25 @@ namespace CFVTool
         namespace
         {
 
-            void expectSuccess(sparse_status_t status, const char *name)
+            using Int = Mkl::Int;
+
+            /** @brief oneMKL for code that runs only if it is available. */
+            const Mkl &library()
             {
-                if (status != SPARSE_STATUS_SUCCESS)
+                const Mkl *functions = mkl();
+                if (!functions)
+                {
+                    throw std::runtime_error("solveLinearSystem: Intel oneMKL was not found");
+                }
+                return *functions;
+            }
+
+            void expectSuccess(int status, const char *name)
+            {
+                if (status != Mkl::success)
                 {
                     throw std::runtime_error(std::string("solveLinearSystem: MKL ") + name + " failed with status " +
-                                             std::to_string(static_cast<int>(status)));
+                                             std::to_string(status));
                 }
             }
 
@@ -38,44 +50,109 @@ namespace CFVTool
             class MklMatrix
             {
             public:
-                MklMatrix(MKL_INT size, MKL_INT *rowStart, MKL_INT *columns, double *values)
+                MklMatrix(const Mkl &m, Int size, Int *rowStart, Int *columns, double *values) : mkl_(m)
                 {
                     // ILUT in MKL counts from one, so all matrices here do.
-                    expectSuccess(mkl_sparse_d_create_csr(&handle_, SPARSE_INDEX_BASE_ONE, size, size, rowStart,
-                                                          rowStart + 1, columns, values),
+                    expectSuccess(mkl_.createCsr(&handle_, Mkl::indexBaseOne, size, size, rowStart, rowStart + 1, columns, values),
                                   "create_csr");
                 }
-                ~MklMatrix() { mkl_sparse_destroy(handle_); }
+                ~MklMatrix() { mkl_.destroy(handle_); }
                 MklMatrix(const MklMatrix &) = delete;
                 MklMatrix &operator=(const MklMatrix &) = delete;
 
-                sparse_matrix_t get() const { return handle_; }
+                Mkl::Sparse get() const { return handle_; }
 
             private:
-                sparse_matrix_t handle_ = nullptr;
+                const Mkl &mkl_;
+                Mkl::Sparse handle_ = nullptr;
             };
 
-            constexpr MKL_INT expectedCalls = 100; ///< tells MKL how much preparation pays off
+            constexpr Int expectedCalls = 100; ///< tells MKL how much preparation pays off
 
-            matrix_descr triangle(sparse_fill_mode_t part, sparse_diag_type_t diagonal)
+            /** @brief Factorization of PARDISO for a real matrix without symmetry. */
+            class PardisoLU
             {
-                matrix_descr description;
-                description.type = SPARSE_MATRIX_TYPE_TRIANGULAR;
-                description.mode = part;
-                description.diag = diagonal;
-                return description;
-            }
+            public:
+                PardisoLU()
+                {
+                    parameters_[0] = 1;   // do not use the default values
+                    parameters_[1] = 3;   // parallel ordering; the usual one (2) runs on one thread
+                    parameters_[7] = 2;   // at most two steps of iterative refinement
+                    parameters_[9] = 13;  // replace pivots below 1e-13
+                    parameters_[10] = 1;  // scaling
+                    parameters_[12] = 1;  // put large entries on the diagonal
+                    parameters_[17] = -1; // do not count the entries of the factors
+                    parameters_[18] = -1; // do not count the operations
+                    parameters_[34] = 1;  // indices start at zero
+                }
+                ~PardisoLU() { release(); }
+                PardisoLU(const PardisoLU &) = delete;
+                PardisoLU &operator=(const PardisoLU &) = delete;
+
+                bool analyze(const SpMat &A)
+                {
+                    release();
+                    rows_ = A;
+                    order_.setZero(A.rows());
+                    return run(11);
+                }
+
+                /** @brief Needs an analysis of a matrix with entries at the same positions. */
+                bool factorize(const SpMat &A)
+                {
+                    rows_ = A;
+                    return run(22);
+                }
+
+                VectorXd solve(const VectorXd &b)
+                {
+                    VectorXd rhs = b; // PARDISO does not promise to leave it unchanged
+                    VectorXd x = VectorXd::Zero(b.size());
+                    run(33, rhs.data(), x.data());
+                    return x;
+                }
+
+            private:
+                bool run(Int phase, double *b = nullptr, double *x = nullptr)
+                {
+                    const Int one = 1, realWithoutSymmetry = 11, noMessages = 0;
+                    const Int n = static_cast<Int>(rows_.rows());
+                    Int error = 0;
+                    inUse_ = true;
+                    library().pardiso(handle_.data(), &one, &one, &realWithoutSymmetry, &phase, &n, rows_.valuePtr(),
+                                      rows_.outerIndexPtr(), rows_.innerIndexPtr(), order_.data(), &one, parameters_.data(),
+                                      &noMessages, b, x, &error);
+                    return error == 0;
+                }
+
+                void release()
+                {
+                    if (inUse_)
+                        run(-1);
+                    inUse_ = false;
+                    handle_.fill(nullptr);
+                }
+
+                Eigen::SparseMatrix<double, Eigen::RowMajor, Int> rows_;
+                Eigen::VectorXi order_; ///< not used with these parameters
+                std::array<void *, 64> handle_{};
+                std::array<Int, 64> parameters_{};
+                bool inUse_ = false;
+            };
 
         } // namespace
 
         void setMklThreads(int threads)
         {
-            mkl_set_num_threads(threads);
+            if (const Mkl *m = mkl())
+            {
+                m->setNumThreads(threads);
+            }
         }
 
         struct PardisoSolver::Data
         {
-            Eigen::PardisoLU<SpMat> lu;
+            PardisoLU lu;
             int analyses = 0;
             int factorizations = 0;
 
@@ -89,9 +166,8 @@ namespace CFVTool
             {
                 ++analyses;
                 factorized = false;
-                threads = mkl_get_max_threads();
-                lu.analyzePattern(A);
-                analyzed = lu.info() == Eigen::Success;
+                threads = library().getMaxThreads();
+                analyzed = lu.analyze(A);
             }
 
             void factorize(const SpMat &A)
@@ -99,8 +175,7 @@ namespace CFVTool
                 ++factorizations;
                 factorized = false;
                 matrix = A;
-                lu.factorize(A);
-                factorized = lu.info() == Eigen::Success;
+                factorized = lu.factorize(A);
             }
         };
 
@@ -116,10 +191,7 @@ namespace CFVTool
 
         } // namespace
 
-        PardisoSolver::PardisoSolver() : data_(std::make_unique<Data>())
-        {
-            data_->lu.pardisoParameterArray()[1] = 3; // parallel ordering; the default runs on one thread
-        }
+        PardisoSolver::PardisoSolver() : data_(std::make_unique<Data>()) {}
 
         PardisoSolver::~PardisoSolver() = default;
 
@@ -136,7 +208,7 @@ namespace CFVTool
         VectorXd PardisoSolver::solve(const SpMat &A, const VectorXd &b)
         {
             Data &d = *data_;
-            if (d.analyzed && d.threads == mkl_get_max_threads() && sameStructure(A, d.matrix))
+            if (d.analyzed && d.threads == library().getMaxThreads() && sameStructure(A, d.matrix))
             {
                 if (!d.factorized || !sameMatrix(A, d.matrix))
                     d.factorize(A);
@@ -169,25 +241,26 @@ namespace CFVTool
                 return x;
             }
 
-            Eigen::SparseMatrix<double, Eigen::RowMajor, MKL_INT> rows = A;
+            const Mkl &m = library();
+            Eigen::SparseMatrix<double, Eigen::RowMajor, Int> rows = A;
             rows.makeCompressed();
             const VectorXd diagonal = A.diagonal();
-            const MKL_INT n = static_cast<MKL_INT>(rows.rows());
-            std::vector<MKL_INT> rowStart(rows.outerIndexPtr(), rows.outerIndexPtr() + n + 1);
-            std::vector<MKL_INT> columns(rows.innerIndexPtr(), rows.innerIndexPtr() + rows.nonZeros());
-            for (MKL_INT &i : rowStart)
+            const Int n = static_cast<Int>(rows.rows());
+            std::vector<Int> rowStart(rows.outerIndexPtr(), rows.outerIndexPtr() + n + 1);
+            std::vector<Int> columns(rows.innerIndexPtr(), rows.innerIndexPtr() + rows.nonZeros());
+            for (Int &i : rowStart)
                 ++i;
-            for (MKL_INT &i : columns)
+            for (Int &i : columns)
                 ++i;
 
-            const MKL_INT restart = std::min<MKL_INT>({std::max(options.restart, 1), std::max(options.maxIterations, 1), n});
-            MKL_INT request = 0;
-            MKL_INT ipar[128] = {};
+            const Int restart = std::min<Int>({std::max(options.restart, 1), std::max(options.maxIterations, 1), n});
+            Int request = 0;
+            Int ipar[128] = {};
             double dpar[128] = {};
-            const std::size_t m = restart;
-            std::vector<double> work((2 * m + 1) * n + m * (m + 9) / 2 + 1);
+            const std::size_t kept = restart;
+            std::vector<double> work((2 * kept + 1) * n + kept * (kept + 9) / 2 + 1);
             VectorXd rhs = b;
-            dfgmres_init(&n, x.data(), rhs.data(), &request, ipar, dpar, work.data());
+            m.dfgmresInit(&n, x.data(), rhs.data(), &request, ipar, dpar, work.data());
             if (request != 0)
             {
                 throw std::runtime_error("solveLinearSystem: MKL FGMRES could not start");
@@ -206,21 +279,21 @@ namespace CFVTool
             // Preconditioner
             const bool ilut = options.preconditioner == Preconditioner::ILUT;
             std::vector<double> luValues;
-            std::vector<MKL_INT> luStart, luColumns;
+            std::vector<Int> luStart, luColumns;
             if (ilut)
             {
                 // MKL limits the entries of each row, separately in L and in U.
                 const double perRow = static_cast<double>(rows.nonZeros()) / n;
-                const MKL_INT fill = std::clamp<MKL_INT>(static_cast<MKL_INT>(0.5 * options.fillFactor * perRow), 1, n - 1);
+                const Int fill = std::clamp<Int>(static_cast<Int>(0.5 * options.fillFactor * perRow), 1, n - 1);
                 const std::size_t size = (2 * static_cast<std::size_t>(fill) + 1) * n - static_cast<std::size_t>(fill) * (fill + 1) + 1;
                 luValues.resize(size);
                 luColumns.resize(size);
                 luStart.resize(n + 1);
                 ipar[30] = 1; // replace small pivots
                 dpar[30] = std::max(options.dropTolerance, 1e-10);
-                MKL_INT error = 0;
-                dcsrilut(&n, rows.valuePtr(), rowStart.data(), columns.data(), luValues.data(), luStart.data(),
-                         luColumns.data(), &options.dropTolerance, &fill, ipar, dpar, &error);
+                Int error = 0;
+                m.dcsrilut(&n, rows.valuePtr(), rowStart.data(), columns.data(), luValues.data(), luStart.data(),
+                           luColumns.data(), &options.dropTolerance, &fill, ipar, dpar, &error);
                 if (error != 0)
                 {
                     throw std::runtime_error("solveLinearSystem: the preconditioner failed; use the direct solver");
@@ -231,43 +304,42 @@ namespace CFVTool
                 throw std::runtime_error("solveLinearSystem: zero on the diagonal; use ILUT or the direct solver");
             }
 
-            dfgmres_check(&n, x.data(), rhs.data(), &request, ipar, dpar, work.data());
+            m.dfgmresCheck(&n, x.data(), rhs.data(), &request, ipar, dpar, work.data());
             if (request != 0 && request != -1001)
             {
                 throw std::runtime_error("solveLinearSystem: MKL FGMRES rejected its options");
             }
 
-            const MklMatrix matrix(n, rowStart.data(), columns.data(), rows.valuePtr());
-            matrix_descr general;
-            general.type = SPARSE_MATRIX_TYPE_GENERAL;
-            mkl_sparse_set_mv_hint(matrix.get(), SPARSE_OPERATION_NON_TRANSPOSE, general, expectedCalls);
-            expectSuccess(mkl_sparse_optimize(matrix.get()), "optimize");
+            const MklMatrix matrix(m, n, rowStart.data(), columns.data(), rows.valuePtr());
+            const Mkl::Description general;
+            m.setMvHint(matrix.get(), Mkl::nonTranspose, general, expectedCalls);
+            expectSuccess(m.optimize(matrix.get()), "optimize");
 
             std::unique_ptr<MklMatrix> lu;
-            const matrix_descr lower = triangle(SPARSE_FILL_MODE_LOWER, SPARSE_DIAG_UNIT);
-            const matrix_descr upper = triangle(SPARSE_FILL_MODE_UPPER, SPARSE_DIAG_NON_UNIT);
+            const Mkl::Description lower{Mkl::triangular, Mkl::lower, Mkl::unit};
+            const Mkl::Description upper{Mkl::triangular, Mkl::upper, Mkl::nonUnit};
             VectorXd half(n);
             if (ilut)
             {
-                lu = std::make_unique<MklMatrix>(n, luStart.data(), luColumns.data(), luValues.data());
-                mkl_sparse_set_sv_hint(lu->get(), SPARSE_OPERATION_NON_TRANSPOSE, lower, expectedCalls);
-                mkl_sparse_set_sv_hint(lu->get(), SPARSE_OPERATION_NON_TRANSPOSE, upper, expectedCalls);
-                expectSuccess(mkl_sparse_optimize(lu->get()), "optimize");
+                lu = std::make_unique<MklMatrix>(m, n, luStart.data(), luColumns.data(), luValues.data());
+                m.setSvHint(lu->get(), Mkl::nonTranspose, lower, expectedCalls);
+                m.setSvHint(lu->get(), Mkl::nonTranspose, upper, expectedCalls);
+                expectSuccess(m.optimize(lu->get()), "optimize");
             }
 
             for (;;)
             {
-                dfgmres(&n, x.data(), rhs.data(), &request, ipar, dpar, work.data());
+                m.dfgmres(&n, x.data(), rhs.data(), &request, ipar, dpar, work.data());
                 const double *in = work.data() + ipar[21] - 1;
                 double *out = work.data() + ipar[22] - 1;
                 if (request == 1)
                 {
-                    expectSuccess(mkl_sparse_d_mv(SPARSE_OPERATION_NON_TRANSPOSE, 1.0, matrix.get(), general, in, 0.0, out), "mv");
+                    expectSuccess(m.mv(Mkl::nonTranspose, 1.0, matrix.get(), general, in, 0.0, out), "mv");
                 }
                 else if (request == 3 && ilut)
                 {
-                    expectSuccess(mkl_sparse_d_trsv(SPARSE_OPERATION_NON_TRANSPOSE, 1.0, lu->get(), lower, in, half.data()), "trsv");
-                    expectSuccess(mkl_sparse_d_trsv(SPARSE_OPERATION_NON_TRANSPOSE, 1.0, lu->get(), upper, half.data(), out), "trsv");
+                    expectSuccess(m.trsv(Mkl::nonTranspose, 1.0, lu->get(), lower, in, half.data()), "trsv");
+                    expectSuccess(m.trsv(Mkl::nonTranspose, 1.0, lu->get(), upper, half.data(), out), "trsv");
                 }
                 else if (request == 3)
                 {
@@ -280,8 +352,8 @@ namespace CFVTool
             }
 
             ipar[12] = 0; // write the solution to x
-            MKL_INT result = 0;
-            dfgmres_get(&n, x.data(), rhs.data(), &result, ipar, dpar, work.data(), &iterations);
+            Int result = 0;
+            m.dfgmresGet(&n, x.data(), rhs.data(), &result, ipar, dpar, work.data(), &iterations);
             return x;
         }
 

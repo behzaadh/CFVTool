@@ -1,10 +1,14 @@
-# Installation & Quick Start
+# Build From Source & Quick Start
+
+:::{tip}
+**You only want to use CFVTool?** Then skip this page: [](ready_packages.md) shows how to install it for Python with one command, or download the compiled library for C++.
+:::
 
 :::{admonition} Learning Objectives
 :class: tip
 By the end of this page you will be able to:
 - Build **CFVTool** and its 30+ verified examples with CMake and C++17.
-- Choose optional build flags (Intel oneMKL, OpenMP, Fluid Properties, Qt Graphs, Python/MATLAB/Julia).
+- Choose optional build flags (OpenMP, Fluid Properties, Qt Graphs, Python/MATLAB/Julia).
 - Run a minimal 2D diffusion simulation in C++, Python, MATLAB, or Julia.
 :::
 
@@ -12,18 +16,16 @@ By the end of this page you will be able to:
 
 - **C++17 compiler**. Visual Studio 2022 and MinGW (GCC 13 and 15) are tested on Windows.
 - **CMake 3.14+** (`cmake` on your `PATH`).
-- **Eigen 5.0.0** — already bundled inside `3rdParty/eigen-5.0.0.zip`.
+- **Eigen 5.0.0** — included; CMake extracts it.
 - *(Optional)* **ParaView** for visualizing `.vtu` output files.
 
 ## Building CFVTool from Source
 
-Clone the repository, extract Eigen, configure in **Release** mode, and run the test suite:
+Clone the repository, configure in **Release** mode, and run the test suite:
 
 ```bash
 git clone https://github.com/behzaadh/CFVTool.git
-cd CFVTool/3rdParty
-cmake -E tar xf eigen-5.0.0.zip
-cd ..
+cd CFVTool
 
 cmake -B build -S .
 cmake --build build --config Release
@@ -46,26 +48,30 @@ Pass any of these flags to the first `cmake` command (e.g., `-DCFVTOOL_ENABLE_OP
 
 | CMake Option | What It Adds | Requirements |
 |---|---|---|
-| `CFVTOOL_ENABLE_MKL` | Multi-threaded **PARDISO** (direct) and **FGMRES** (iterative) solvers | Intel oneMKL |
+| `CFVTOOL_ENABLE_MKL` *(ON)* | Multi-threaded **PARDISO** (direct) and **FGMRES** (iterative) solvers, if Intel oneMKL is installed where the program runs | None to build |
 | `CFVTOOL_ENABLE_OPENMP` | Multi-threaded matrix–vector products for **BiCGSTAB** | OpenMP compiler |
 | `CFVTOOL_ENABLE_FLUID_PROPERTIES` | IAPWS-IF97 steam tables + $\text{CO}_2$, brine & $\text{N}_2$ properties | None |
 | `CFVTOOL_ENABLE_QT_GRAPHS` | Interactive 1D/2D live plots (`showScalarFieldQt`) | Qt 6.8+ (`Graphs`), CMake 3.25+ |
 | `CFVTOOL_BUILD_PYTHON` | Python module `cfvtool4py` (NumPy / SciPy arrays) | Python, NumPy, SciPy, pybind11 |
 | `CFVTOOL_BUILD_MATLAB` | MATLAB package `cfvtool` (MEX) | MATLAB R2018a+ |
 | `CFVTOOL_BUILD_JULIA` | Julia package `CFVTool` | Julia 1.10+ |
-| `CFVTOOL_BUILD_TESTS` *(ON)* | GoogleTest unit tests + example regression checks | GoogleTest |
+| `CFVTOOL_BUILD_TESTS` *(ON)* | GoogleTest unit tests | GoogleTest |
+| `CFVTOOL_BUILD_EXAMPLES` *(ON)* | The programs in `Examples/`, which are also tests | None |
 
 ## Using CFVTool in Your Own CMake Project
 
-Drop `CFVTool` into a subdirectory of your project (with Eigen extracted) and add four lines to your `CMakeLists.txt`:
+CMake can download and build CFVTool together with your program. Add to your `CMakeLists.txt`:
 
 ```cmake
-set(CFVTOOL_BUILD_TESTS OFF)
-add_subdirectory(CFVTool EXCLUDE_FROM_ALL)
+include(FetchContent)
+FetchContent_Declare(CFVTool GIT_REPOSITORY https://github.com/behzaadh/CFVTool.git GIT_TAG main)
+FetchContent_MakeAvailable(CFVTool)
 
 add_executable(my_simulation main.cpp)
-target_link_libraries(my_simulation PRIVATE CFVTool)
+target_link_libraries(my_simulation PRIVATE CFVTool::CFVTool)
 ```
+
+If CFVTool is already in a subdirectory of your project, `add_subdirectory(CFVTool)` replaces the first three lines.
 
 ## Quick Start in Four Languages
 

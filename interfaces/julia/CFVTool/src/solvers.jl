@@ -196,8 +196,14 @@ function solveExplicitPDE(old::CellVariable, dt::Real, RHS::AbstractVector{<:Rea
     return phi
 end
 
-"True if the package is built with Intel oneMKL."
+"True if Intel oneMKL was found on this computer. Without it, the direct solver is the one of Julia."
 hasMKL() = @ccall(library.cfv_hasMKL()::Cint) != 0
+"""
+    setMKLFolder(folder)
+
+Folder of the library `mkl_rt` of Intel oneMKL, if it is in an unusual place. Call it before the first solver.
+"""
+setMKLFolder(folder::AbstractString) = check(@ccall library.cfv_setMKLFolder(folder::Cstring)::Cint)
 "True if the package is built with OpenMP."
 hasOpenMP() = @ccall(library.cfv_hasOpenMP()::Cint) != 0
 """

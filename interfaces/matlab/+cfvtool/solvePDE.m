@@ -7,7 +7,7 @@ function phi = solvePDE(mesh, M, RHS, varargin)
 %   'tolerance'       relative residual of the iterative solver, default 1e-10; 'MKL' needs 1e-12 on difficult systems
 %   'maxIterations', 'dropTolerance', 'fillFactor', 'restart'
 %
-%   The direct solver of 'automatic' is PARDISO if the package is built with MKL, and otherwise the one of
+%   The direct solver of 'automatic' is PARDISO if Intel oneMKL is installed, and otherwise the one of
 %   MATLAB (backslash operator). 'Eigen' is slower on large meshes. For the iterative solver, 'automatic' is Eigen.
 %
 %   Example:

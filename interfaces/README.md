@@ -2,9 +2,16 @@
 
 The library can be called from Python (`cfvtool4py`), MATLAB (`cfvtool`) and Julia (`CFVTool`). Functions have the same names as in C++, and fields support arithmetic such as `2 * phi + 1`.
 
-First extract Eigen as described in the [main README](../README.md#get-started).
+For Python, there is a [ready package](https://behzaadh.github.io/CFVTool/getting_started/ready_packages.html) that you install without compiling. MATLAB and Julia are built from the source code, which needs CMake and a C++17 compiler.
 
 ## Python
+
+```bash
+pip install cfvtool4py          # ready package
+pip install "cfvtool4py[mkl]"   # with Intel oneMKL, on Windows and Linux
+```
+
+To build it from the source code, run `pip install .` in the folder of this repository. For work on the interface itself, build it with CMake, which also runs its tests:
 
 ```bash
 pip install numpy scipy pybind11
@@ -14,7 +21,9 @@ cmake --build build --config Release
 
 Instead of installing pybind11, you can extract its source to `3rdParty/pybind11`. Then `pybind11_DIR` is not needed. If you have several versions of Python, choose one with `-DPython_EXECUTABLE=...`.
 
-Add `build/python` to `PYTHONPATH`:
+Then add `build/python` to `PYTHONPATH`.
+
+A first program:
 
 ```python
 import cfvtool4py as cfv
@@ -31,7 +40,7 @@ print(phi.interior)                            # NumPy array of 50 x 50 values
 
 Matrices are SciPy sparse matrices. `help(cfv.SolverOptions)` lists the options of the solver. A complete script is [python/example.py](python/example.py).
 
-With `CFVTOOL_ENABLE_FLUID_PROPERTIES`, the module also has the steam tables and the other fluid properties.
+The ready package, and a build with `CFVTOOL_ENABLE_FLUID_PROPERTIES`, also has the steam tables and the other fluid properties.
 
 ## MATLAB
 
@@ -58,7 +67,7 @@ phi = solvePDE(mesh, M, RHS, 'solver', 'iterative');
 surf(interiorValues(phi))
 ```
 
-`solvePDE(mesh, M, RHS)` without options uses the fastest direct solver of your build: PARDISO with [Intel oneMKL](#with-intel-onemkl), and otherwise the solver behind the backslash operator of MATLAB. Choose another one with `'solver', 'iterative'` or with `'library'` (`'MKL'`, `'MATLAB'` or `'Eigen'`); `help cfvtool.solvePDE` lists all options. `setSolverThreads` sets the threads of MKL and Eigen, and `maxNumCompThreads` those of MATLAB.
+`solvePDE(mesh, M, RHS)` without options uses the fastest direct solver of your computer: PARDISO with [Intel oneMKL](#with-intel-onemkl), and otherwise the solver behind the backslash operator of MATLAB. Choose another one with `'solver', 'iterative'` or with `'library'` (`'MKL'`, `'MATLAB'` or `'Eigen'`); `help cfvtool.solvePDE` lists all options. `setSolverThreads` sets the threads of MKL and Eigen, and `maxNumCompThreads` those of MATLAB.
 
 A complete script is [matlab/example.m](matlab/example.m). The fluid properties are not available in MATLAB.
 
@@ -121,6 +130,6 @@ phi = solvePDE(solver, mesh, M, RHS)  # in every time step
 
 ## With Intel oneMKL
 
-With `CFVTOOL_ENABLE_MKL`, Python and Julia find the DLLs of MKL by themselves. MATLAB needs their folders on the `PATH` when it starts; CMake prints the folders.
+Install [oneMKL](https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl-download.html), or for Python `cfvtool4py[mkl]`. All interfaces then find it by themselves, and you don't have to build them again. `hasMKL` tells whether it was found. If it is in an unusual folder, call `setMKLFolder` before the first solver. There is no oneMKL for macOS.
 
 Tested on Windows with Python 3.10, MATLAB R2026a and Julia 1.13, and on Linux with Python 3.14 and Julia 1.11. The MATLAB interface is not tested on Linux.

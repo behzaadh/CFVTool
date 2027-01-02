@@ -401,7 +401,8 @@ namespace
             .def_readwrite("dropTolerance", &SolverOptions::dropTolerance)
             .def_readwrite("fillFactor", &SolverOptions::fillFactor)
             .def_readwrite("restart", &SolverOptions::restart);
-        m.def("hasMKL", &hasMKL, "True if the module is built with Intel oneMKL.");
+        m.def("hasMKL", &hasMKL, "True if Intel oneMKL was found. `pip install cfvtool4py[mkl]` installs it.");
+        m.def("setMKLFolder", &setMKLFolder, "folder"_a, "Folder of the library mkl_rt of Intel oneMKL, if it is in an unusual place. Call it before the first solver.");
         m.def("hasOpenMP", &hasOpenMP, "True if the module is built with OpenMP.");
         m.def("setSolverThreads", &setSolverThreads, "threads"_a, "Number of threads of the linear solvers.");
 
@@ -522,6 +523,7 @@ namespace
 PYBIND11_MODULE(_cfvtool4py, m)
 {
     m.doc() = "Finite-volume operators and solvers of CFVTool";
+    m.attr("__version__") = CFVTOOL_VERSION;
     bindMesh(m);
     bindBoundary(m);
     bindFields(m);

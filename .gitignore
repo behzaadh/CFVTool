@@ -76,6 +76,9 @@ Thumbs.db
 build/
 Books/
 build-*/
+# Ready packages
+dist/
+wheelhouse/
 docs/_build/
 # CTest logs generated in the source tree
 Testing/

@@ -27,6 +27,18 @@ CFVTool — Learn the Finite Volume Method
    (top-right) transient diffusion on a polar half-ring, (bottom-left) two-phase waterflooding in a
    heterogeneous reservoir, and (bottom-right) incompressible Navier–Stokes flow in a lid-driven cavity.
 
+Use It Right Away
+-----------------
+
+You don't need to compile anything or to know C++. In Python:
+
+.. code-block:: bash
+
+   python -m pip install cfvtool4py
+
+:doc:`getting_started/ready_packages` has step-by-step instructions, from installing Python to your first picture,
+and the compiled library for C++ programs.
+
 Start Learning
 --------------
 
@@ -34,10 +46,10 @@ Start Learning
    :gutter: 3
 
    .. grid-item-card:: 🚀 1. Getting Started
-      :link: getting_started/installation
+      :link: getting_started/ready_packages
       :link-type: doc
 
-      Compile CFVTool in minutes, explore the Python/MATLAB/Julia bindings, and run your
+      Install the ready package or compile CFVTool, explore the Python/MATLAB/Julia bindings, and run your
       first moving-front convection–diffusion simulation.
 
    .. grid-item-card:: 📘 2. FVM Theory Textbook
@@ -128,6 +140,7 @@ In CFVTool, you assemble this PDE term by term—just as you write it on paper:
    :caption: Getting Started
    :hidden:
 
+   getting_started/ready_packages
    getting_started/installation
    getting_started/first_simulation
 
