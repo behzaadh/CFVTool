@@ -1,0 +1,11 @@
+# Documentation build dependencies for CFVTool GitHub Pages
+sphinx>=7.2,<9
+sphinx-book-theme>=1.1
+myst-parser>=3.0
+sphinx-design>=0.6
+sphinx-copybutton>=0.5
+
+# Scientific Python stack for generating educational diagrams & benchmark plots
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.7

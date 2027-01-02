@@ -193,13 +193,25 @@ With GCC or Clang, the default is an optimized build. Use `-DCMAKE_BUILD_TYPE=De
 
 ## Documentation
 
-The pages in [docs](docs/mainpage.md) explain the method and the library step by step:
+An interactive, richly illustrated **Finite Volume Method textbook and CFVTool guide** is built automatically with Sphinx and deployed to GitHub Pages by [`.github/workflows/docs.yml`](.github/workflows/docs.yml).
+
+To build the educational website locally:
+
+```bash
+pip install -r docs/requirements.txt
+python docs/scripts/generate_figures.py
+sphinx-build -b html docs docs/_build/html
+```
+
+Then open `docs/_build/html/index.html` in your browser.
+
+The source reference pages in [docs](docs/mainpage.md) also build with [Doxygen](https://www.doxygen.nl/):
 
 - **Start here:** [diffusion tutorial](docs/tutorial_diffusion.md)
 - **Theory:** [finite volumes](docs/fv_fundamentals.md), [meshes](docs/mesh_and_indexing.md), [fields](docs/fields.md), [boundary conditions](docs/boundary_conditions.md), [operators](docs/discretization_operators.md)
 - **Practice:** [solvers and complete workflow](docs/solvers_and_pipeline.md), [visualization](docs/visualization.md), [source code map](docs/code_map.md)
 
-With [Doxygen](https://www.doxygen.nl/) installed, `cmake --build build --target doc` creates the same pages together with a reference of all functions. Open `build/Doxygen/html/html/index.html`.
+With Doxygen installed, `cmake --build build --target doc` creates the C++ API reference (`build/Doxygen/html/html/index.html`).
 
 ## Tests
 

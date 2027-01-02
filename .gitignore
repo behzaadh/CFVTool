@@ -74,7 +74,9 @@ Thumbs.db
 
 # folders
 build/
+Books/
 build-*/
+docs/_build/
 # CTest logs generated in the source tree
 Testing/
 # Example/test VTK output
