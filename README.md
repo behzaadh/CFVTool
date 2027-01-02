@@ -2,6 +2,8 @@
 
 CFVTool is a C++17 library that solves convection-diffusion equations with the finite-volume method on structured meshes. You build an equation from its terms, as you would write it on paper, and can call the library from C++, Python, MATLAB and Julia.
 
+> **Want to learn more?** Visit the interactive **[CFVTool Documentation & Finite Volume Method Guide](https://behzaadh.github.io/CFVTool/)** for step-by-step FVM theory, illustrated explanations, worked tutorials, code architecture walkthroughs, and the C++ API reference.
+
 ![Results of four examples: wormholes in an acidized core, diffusion in a half ring, waterflood of a heterogeneous reservoir and lid-driven cavity](docs/images/example_results.png)
 
 The general equation for an unknown $\phi$, such as a temperature, concentration, pressure or saturation, is
@@ -193,7 +195,7 @@ With GCC or Clang, the default is an optimized build. Use `-DCMAKE_BUILD_TYPE=De
 
 ## Documentation
 
-An interactive, richly illustrated **Finite Volume Method textbook and CFVTool guide** is built automatically with Sphinx and deployed to GitHub Pages by [`.github/workflows/docs.yml`](.github/workflows/docs.yml).
+To learn how the Finite Volume Method works and how CFVTool implements it step by step, visit the online **[CFVTool Educational Guide & Documentation](https://behzaadh.github.io/CFVTool/)** (including the **[C++ Doxygen API Reference](https://behzaadh.github.io/CFVTool/api/)**), built automatically with Sphinx and deployed to GitHub Pages by [`.github/workflows/docs.yml`](.github/workflows/docs.yml).
 
 To build the educational website locally:
 
