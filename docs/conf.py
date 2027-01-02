@@ -49,6 +49,7 @@ exclude_patterns = [
 
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
+html_js_files = ["sidebar-fix.js"]
 
 # Textbook-style theme (PyData / Jupyter Book ecosystem)
 html_theme = "sphinx_book_theme"
