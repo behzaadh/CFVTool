@@ -208,7 +208,9 @@ sphinx-build -b html docs docs/_build/html
 
 Then open `docs/_build/html/index.html` in your browser.
 
-The figures are part of the repository. [`docs/scripts/generate_figures.py`](docs/scripts/generate_figures.py) draws them again with results of CFVTool. It needs the [Python module](interfaces/README.md#python), the built examples and `pip install numpy scipy matplotlib`.
+The figures are part of the repository. [`docs/scripts/generate_figures.py`](docs/scripts/generate_figures.py) draws them again with results of CFVTool. It needs the [Python module](interfaces/README.md#python), the built examples and `pip install numpy scipy matplotlib`. With `--check`, it only lists the figures that no longer agree with the library.
+
+In [Claude Code](https://code.claude.com/docs), the skill [`/update-figures`](.claude/skills/update-figures/SKILL.md) does this after a change of the library: it builds CFVTool, finds and draws the outdated figures, and corrects the text about them. The agent [`figure-updater`](.claude/agents/figure-updater.md) does the same as a separate task.
 
 The source reference pages in [docs](docs/mainpage.md) also build with [Doxygen](https://www.doxygen.nl/):
 

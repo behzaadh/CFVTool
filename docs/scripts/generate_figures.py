@@ -10,15 +10,17 @@ a figure, from the root of the repository:
     cmake --build build --config Release
     python docs/scripts/generate_figures.py           # all figures
     python docs/scripts/generate_figures.py 15 22     # only figures 15 and 22
+    python docs/scripts/generate_figures.py --check   # list outdated figures, but change nothing
 
-Use --build for another build folder.
+Use --build for another build folder. A file is only written if the new picture looks different.
+With --check, the exit code is 1 if a figure is outdated.
 """
 
 from __future__ import annotations
 
 import argparse
+import io
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,6 +39,8 @@ from matplotlib.colors import LinearSegmentedColormap
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT_DIR = ROOT / "docs" / "figures"
 BUILD_DIR = ROOT / "build"  # changed by --build
+CHECK_ONLY = False  # changed by --check
+OUTDATED: list[str] = []  # files with a different picture
 
 # Cohesive textbook color palette matching docs/images/example_results.png
 NAVY = "#0d366b"
@@ -92,12 +96,26 @@ def clean_ax(ax: plt.Axes) -> None:
     ax.grid(True, linestyle="--", linewidth=0.6, color="#dbe4ee", alpha=0.9)
 
 
+def update_picture(path: Path, png: bytes) -> None:
+    """Write a PNG file (not with --check), unless the file already shows the same picture."""
+    if path.is_file():
+        old, new = plt.imread(path), plt.imread(io.BytesIO(png))
+        # Rounding errors can change the edge of a line a little. A difference below 5 % of the color range is not visible.
+        if old.shape == new.shape and np.abs(old - new).max() < 0.05:
+            print(f"  unchanged  {path.name}")
+            return
+    OUTDATED.append(path.name)
+    if not CHECK_ONLY:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(png)
+    print(f"  {'OUTDATED ' if CHECK_ONLY else 'updated  '}  {path.name}")
+
+
 def save_fig(fig: plt.Figure, name: str) -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    path = OUT_DIR / name
-    fig.savefig(path, dpi=DPI, bbox_inches="tight", facecolor="white", pad_inches=0.15)
+    png = io.BytesIO()
+    fig.savefig(png, format="png", dpi=DPI, bbox_inches="tight", facecolor="white", pad_inches=0.15)
     plt.close(fig)
-    print(f"  Generated {path.name}")
+    update_picture(OUT_DIR / name, png.getvalue())
 
 
 def draw_box(
@@ -1780,12 +1798,14 @@ def fig_23_first_sim_front() -> None:
 
 
 def main() -> None:
-    global BUILD_DIR
+    global BUILD_DIR, CHECK_ONLY
     parser = argparse.ArgumentParser(description="Draw the figures of the CFVTool guide.")
     parser.add_argument("figures", nargs="*", type=int, help="numbers of the figures; all without this")
     parser.add_argument("--build", type=Path, default=BUILD_DIR, help="build folder of CFVTool (default: build)")
+    parser.add_argument("--check", action="store_true", help="list outdated figures, but change nothing")
     arguments = parser.parse_args()
     BUILD_DIR = arguments.build.resolve()
+    CHECK_ONLY = arguments.check
 
     setup_style()
     generators = [
@@ -1816,12 +1836,16 @@ def main() -> None:
     unknown = [n for n in arguments.figures if not 1 <= n <= len(generators)]
     if unknown:
         parser.error(f"no figure {unknown[0]}; choose 1 to {len(generators)}")
-    print(f"Drawing figures in {OUT_DIR}")
+    print(f"{'Checking' if CHECK_ONLY else 'Drawing'} the figures in {OUT_DIR}", flush=True)
     for number, draw in enumerate(generators, start=1):
         if not arguments.figures or number in arguments.figures:
             draw()
     # The website shows the solver comparison of profiling/.
-    shutil.copy2(ROOT / "profiling" / "solver_performance.png", ROOT / "docs" / "images" / "solver_performance.png")
+    png = (ROOT / "profiling" / "solver_performance.png").read_bytes()
+    update_picture(ROOT / "docs" / "images" / "solver_performance.png", png)
+    print(f"{len(OUTDATED)} {'outdated' if CHECK_ONLY else 'updated'}")
+    if CHECK_ONLY and OUTDATED:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
