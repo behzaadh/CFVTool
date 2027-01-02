@@ -72,7 +72,15 @@ Enable at configure time:
 cmake -B build -S . -DCFVTOOL_ENABLE_QT_GRAPHS=ON -DCMAKE_PREFIX_PATH=<Qt-install>
 ```
 
-This builds `CFVToolQtGraphs` with `showScalarFieldQt(mesh, field, title)`:
+Link your program to `CFVToolQtGraphs` and show a field:
+
+```cpp
+#include "visualization/qt/QtGraphsViewer.hpp"
+
+CFVTool::showScalarFieldQt(mesh, phi, "My field");
+```
+
+The window stays open until you close it. A fourth argument, `QtPlotStyle::Line1D` or `QtPlotStyle::Surface2D`, replaces the automatic choice:
 
 | Mesh | Plot |
 |------|------|
@@ -82,4 +90,4 @@ This builds `CFVToolQtGraphs` with `showScalarFieldQt(mesh, field, title)`:
 
 On curved meshes the axes are the coordinates of the mesh, for example $r$ and $\theta$. The 3D surface needs a graphics driver; it stays empty with `QT_QPA_PLATFORM=offscreen`.
 
-Header: `visualization/qt/QtGraphsViewer.hpp`. VTK export remains available when Qt is off.
+The examples `qt_graphs_diffusion_1d` and `qt_graphs_diffusion_2d` open a window when the environment variable `CFVTOOL_QT_SHOW` is 1. VTK export does not need Qt.

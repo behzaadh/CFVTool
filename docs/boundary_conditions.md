@@ -4,17 +4,19 @@ Boundary conditions close the stencil at domain edges. CFVTool uses a **unified 
 
 ## Robin form
 
-On a boundary face the flux balance is written
+Every boundary face has the equation
 
 $$
-A \frac{\partial\phi}{\partial n} + B \phi = C
+A \frac{\partial\phi}{\partial x} + B \phi = C
 $$
+
+The derivative is taken along the axis of the side: $x$ for `Left` and `Right`, $y$ for `Bottom` and `Top`, $z$ for `Back` and `Front` (on curved meshes, the coordinate in that direction). It points into the domain on `Left`, `Bottom` and `Back`, and out of it on the other sides.
 
 | $A$ | $B$ | $C$ | Type |
 |-------|-------|-------|------|
 | 0 | 1 | $\phi_{\mathrm{wall}}$ | Dirichlet |
-| 1 | 0 | $q_{\mathrm{wall}}$ | Neumann (flux) |
-| $h$ | 1 | $h T_\infty$ | Robin (convection BC) |
+| 1 | 0 | gradient at the wall | Neumann |
+| $k/h$ on `Right`, `Top`, `Front`; $-k/h$ on the other sides | 1 | $T_\infty$ | Robin: heat loss $h (T - T_\infty)$ with conductivity $k$ |
 
 Each boundary (`Left`, `Right`, `Top`, `Bottom`, `Back`, `Front`) holds matrices `A`, `B`, `C` with one row per tangential index (e.g. $N_y$ rows on a 2D left edge). `Periodic` toggles periodic coupling.
 
@@ -36,6 +38,7 @@ Each array needs one value per boundary face:
 BC.Left.A(0,0)  = 0;
 BC.Left.B(0,0)  = 1;
 BC.Left.C(0,0)  = 1.0;   // phi = 1 at left
+BC.Right.A(0,0) = 0;
 BC.Right.B(0,0) = 1;
 BC.Right.C(0,0) = 0.0;   // phi = 0 at right
 ```
@@ -54,7 +57,7 @@ M_{0,1} = -\frac{B}{2}-\frac{A}{\Delta x_1},\quad
 b_0 = -C
 $$
 
-Right ghost uses the outward normal convention with corresponding sign flips.
+The right ghost has $B/2+A/\Delta x$ for itself, $B/2-A/\Delta x$ for its neighbour, and $C$ on the right-hand side.
 
 ### 2D edges and corners
 

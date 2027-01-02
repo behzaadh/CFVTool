@@ -34,7 +34,7 @@ $$
 2. [Mesh and Indexing](mesh_and_indexing.md) — `MeshStructure`, ghost cells, $G(i,j)$ indexing
 3. [Mesh geometry tags](mesh_types.md) — geometry dimension tags (`eCartesian_2D`, …)
 4. [Field Variables and Averaging](fields.md) — `CellVariable`, `FaceVariable`, harmonic mean
-5. [Boundary Conditions](boundary_conditions.md) — Robin form $A\partial_n\phi + B\phi = C$
+5. [Boundary Conditions](boundary_conditions.md) — Robin form $A \partial\phi/\partial x + B\phi = C$
 
 ### Part II — Discretization and solution
 
@@ -72,8 +72,8 @@ using namespace CFVTool;
 
 auto m  = createMesh1D(20, 50.0);
 auto BC = createBC(m.MS);
-BC.Left.B(0,0)  = 1; BC.Left.C(0,0)  = 1;
-BC.Right.B(0,0) = 1; BC.Right.C(0,0) = 0;
+BC.Left.A(0,0)  = 0; BC.Left.B(0,0)  = 1; BC.Left.C(0,0)  = 1;
+BC.Right.A(0,0) = 0; BC.Right.B(0,0) = 1; BC.Right.C(0,0) = 0;
 
 auto Dface = harmonicMean(createCellVariable(m.MS, 1.0));
 auto bc    = boundaryCondition(BC);
@@ -95,4 +95,4 @@ Docs: `cmake --build build --target doc` (requires Doxygen)
 - **Google Test** — fetched automatically for unit tests
 - **Doxygen** — optional, for this documentation
 
-Examples live in `Examples/`; MATLAB reference code in `matlab/` (maintainer gold files).
+Examples live in `Examples/`.

@@ -103,8 +103,8 @@ using namespace CFVTool;
 
 auto m  = createMesh1D(20, 50.0);
 auto BC = createBC(m.MS);
-BC.Left.B(0,0)  = 1; BC.Left.C(0,0)  = 1;
-BC.Right.B(0,0) = 1; BC.Right.C(0,0) = 0;
+BC.Left.A(0,0)  = 0; BC.Left.B(0,0)  = 1; BC.Left.C(0,0)  = 1;
+BC.Right.A(0,0) = 0; BC.Right.B(0,0) = 1; BC.Right.C(0,0) = 0;
 
 auto Dface = harmonicMean(createCellVariable(m.MS, 1.0));
 auto bc    = boundaryCondition(BC);
