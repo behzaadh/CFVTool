@@ -13,6 +13,7 @@
 #ifndef CFVTOOL_SPARSE_ASSEMBLY_H
 #define CFVTOOL_SPARSE_ASSEMBLY_H
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <vector>
@@ -35,6 +36,20 @@ namespace CFVTool
             M.setFromTriplets(triplets.begin(), triplets.end());
             M.makeCompressed();
             return M;
+        }
+
+        /** @brief True if two compressed matrices have their entries at the same positions. */
+        inline bool sameStructure(const SpMat &A, const SpMat &B)
+        {
+            return A.rows() == B.rows() && A.cols() == B.cols() && A.nonZeros() == B.nonZeros() &&
+                   std::equal(A.outerIndexPtr(), A.outerIndexPtr() + A.outerSize() + 1, B.outerIndexPtr()) &&
+                   std::equal(A.innerIndexPtr(), A.innerIndexPtr() + A.nonZeros(), B.innerIndexPtr());
+        }
+
+        /** @brief True if two compressed matrices have the same structure and exactly the same values. */
+        inline bool sameMatrix(const SpMat &A, const SpMat &B)
+        {
+            return sameStructure(A, B) && std::equal(A.valuePtr(), A.valuePtr() + A.nonZeros(), B.valuePtr());
         }
 
         /**

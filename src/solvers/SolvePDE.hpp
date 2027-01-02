@@ -34,7 +34,7 @@ namespace CFVTool
      * Rows and columns are scaled first, so equations with very different units (pressure and
      * saturation, or permeabilities near \f$10^{-15}\f$) can be solved together.
      * Throws `std::runtime_error` if the matrix has NaN entries or an empty row, if the sparse
-     * factorization finds it singular, if the iterative solver does not reach the tolerance, or if
+     * system is singular and has no solution, if the iterative solver does not reach the tolerance, or if
      * the solution is not finite.
      *
      * **Direct:** `Eigen::SparseLU`, or the multi-threaded MKL PARDISO if the library is built with
@@ -55,14 +55,14 @@ namespace CFVTool
      * @param options Direct (default) or iterative solver.
      * @return `CellVariable` with ghost cells included in `Value`.
      *
-     * Uses `solveLinearSystem`. For coupled equations use `solveBlockPDE`, and for many time steps with
-     * MKL use `PDESolver`.
+     * Uses `solveLinearSystem`. For coupled equations use `solveBlockPDE`, and for many time steps
+     * use `PDESolver`.
      */
     CellVariable solvePDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS,
                           const SolverOptions &options = {});
 
     /**
-     * @brief Solver to keep during a simulation, for matrices that change only in their values.
+     * @brief Solver to keep during a simulation. It repeats only the work that a new matrix needs.
      *
      * @code
      * PDESolver solver(options);
@@ -70,9 +70,11 @@ namespace CFVTool
      *     phi = solver.solvePDE(mesh, M, RHS);
      * @endcode
      *
-     * The results are those of the functions with the same names. The direct solver of MKL (PARDISO)
-     * first analyses the positions of the nonzero entries. `PDESolver` does this only once, and again
-     * if the positions change or the solution becomes less accurate. The other solvers gain nothing.
+     * The results are those of the functions with the same names, up to rounding.
+     * - **Same matrix, new right-hand side:** both direct solvers use the factorization again.
+     * - **New values at the same positions:** the direct solver of MKL (PARDISO) uses its analysis of
+     *   the positions again. It repeats the analysis if the solution becomes less accurate.
+     * - **Iterative solvers** gain nothing.
      *
      * Use one object for each equation. It holds the last factorization, so it needs memory until it
      * is destroyed. Do not use the same object in two threads at the same time.
@@ -94,6 +96,8 @@ namespace CFVTool
 
         /** @brief How often PARDISO has analysed a matrix; 0 for the other solvers. */
         int analysisCount() const;
+        /** @brief How often a direct solver has factorized a matrix; 0 for the iterative solvers. */
+        int factorizationCount() const;
 
     private:
         struct State;

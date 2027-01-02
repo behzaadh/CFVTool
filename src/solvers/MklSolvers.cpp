@@ -7,6 +7,7 @@
  */
 
 #include "internal/MklSolvers.hpp"
+#include "internal/SparseAssembly.hpp"
 
 #include <Eigen/PardisoSupport>
 #include <mkl.h>
@@ -76,42 +77,30 @@ namespace CFVTool
         {
             Eigen::PardisoLU<SpMat> lu;
             int analyses = 0;
+            int factorizations = 0;
 
-            // The kept analysis belongs to this structure and number of threads.
+            SpMat matrix; ///< the last one; the kept analysis and factors belong to it
             bool analyzed = false;
-            std::vector<int> columnStart, rows;
+            bool factorized = false;
             int threads = 0;
             double largestError = 0.0; ///< a larger backward error asks for a new analysis
-
-            bool fits(const SpMat &A) const
-            {
-                return analyzed && threads == mkl_get_max_threads() &&
-                       columnStart.size() == static_cast<std::size_t>(A.outerSize() + 1) &&
-                       rows.size() == static_cast<std::size_t>(A.nonZeros()) &&
-                       std::equal(columnStart.begin(), columnStart.end(), A.outerIndexPtr()) &&
-                       std::equal(rows.begin(), rows.end(), A.innerIndexPtr());
-            }
 
             void analyze(const SpMat &A)
             {
                 ++analyses;
-                analyzed = false;
-                lu.analyzePattern(A);
-                if (lu.info() != Eigen::Success)
-                    return;
-                columnStart.assign(A.outerIndexPtr(), A.outerIndexPtr() + A.outerSize() + 1);
-                rows.assign(A.innerIndexPtr(), A.innerIndexPtr() + A.nonZeros());
+                factorized = false;
                 threads = mkl_get_max_threads();
-                analyzed = true;
+                lu.analyzePattern(A);
+                analyzed = lu.info() == Eigen::Success;
             }
 
-            /** Empty if the factorization fails. */
-            VectorXd factorizeAndSolve(const SpMat &A, const VectorXd &b)
+            void factorize(const SpMat &A)
             {
+                ++factorizations;
+                factorized = false;
+                matrix = A;
                 lu.factorize(A);
-                if (lu.info() != Eigen::Success)
-                    return VectorXd();
-                return lu.solve(b);
+                factorized = lu.info() == Eigen::Success;
             }
         };
 
@@ -139,25 +128,35 @@ namespace CFVTool
             return data_->analyses;
         }
 
+        int PardisoSolver::factorizationCount() const
+        {
+            return data_->factorizations;
+        }
+
         VectorXd PardisoSolver::solve(const SpMat &A, const VectorXd &b)
         {
             Data &d = *data_;
-            if (d.fits(A))
+            if (d.analyzed && d.threads == mkl_get_max_threads() && sameStructure(A, d.matrix))
             {
-                // The analysis also chose the pivots, from the values of an earlier matrix. They may not
-                // suit this one. The comparison is written so that NaN also counts as a failure.
-                VectorXd x = d.factorizeAndSolve(A, b);
-                if (x.size() > 0 && backwardError(A, x, b) <= d.largestError)
-                    return x;
+                if (!d.factorized || !sameMatrix(A, d.matrix))
+                    d.factorize(A);
+                if (d.factorized)
+                {
+                    // The analysis also chose the pivots, from the values of an earlier matrix. They may
+                    // not suit this one. The comparison is written so that NaN also counts as a failure.
+                    VectorXd x = d.lu.solve(b);
+                    if (backwardError(A, x, b) <= d.largestError)
+                        return x;
+                }
             }
             d.analyze(A);
-            if (!d.analyzed)
+            if (d.analyzed)
+                d.factorize(A);
+            if (!d.factorized)
                 return VectorXd();
-            VectorXd x = d.factorizeAndSolve(A, b);
-            if (x.size() == 0)
-                d.analyzed = false;
-            else // a difficult matrix may not allow the usual accuracy
-                d.largestError = std::max(1e-13, 10.0 * backwardError(A, x, b));
+            VectorXd x = d.lu.solve(b);
+            // A difficult matrix may not allow the usual accuracy.
+            d.largestError = std::max(1e-13, 10.0 * backwardError(A, x, b));
             return x;
         }
 

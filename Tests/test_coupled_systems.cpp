@@ -285,6 +285,50 @@ TEST(KeptSolver, AnalysesAgainOnlyIfTheStructureOrTheThreadsChange)
     EXPECT_EQ(solver.analysisCount(), analyses(3));
 }
 
+TEST(KeptSolver, FactorizesOnlyIfTheMatrixChanges)
+{
+    for (const int n : {10, 40}) // with fewer than 500 unknowns and with more
+    {
+        const auto m = createMesh2D(n, 30, 1.0, 1.0).MS;
+        auto BC = createBC(m);
+        setDirichlet(BC.Left, 1.0);
+        const auto bc = boundaryCondition(BC);
+        const SpMat M = std::get<0>(bc) - diffusionTerm(scrambledFaces(m, 0.5, 2.0));
+        const VectorXd b = std::get<1>(bc) + constantSourceTerm(m, 1.0);
+        for (auto library : {SolverLibrary::Eigen, SolverLibrary::Automatic})
+        {
+            SCOPED_TRACE(n);
+            SolverOptions options;
+            options.library = library;
+            PDESolver solver(options);
+            for (double factor : {1.0, -2.0, 0.0, 5.0})
+            {
+                expectSameSolution(solver, M, factor * b);
+            }
+            EXPECT_EQ(solver.factorizationCount(), 1);
+
+            SpMat changed = M; // one value, in the last digits
+            changed.coeffRef(n + 5, n + 5) *= 1.0 + 1e-12;
+            expectSameSolution(solver, changed, b);
+            EXPECT_EQ(solver.factorizationCount(), 2);
+            expectSameSolution(solver, M, b);
+            EXPECT_EQ(solver.factorizationCount(), 3);
+        }
+    }
+}
+
+TEST(Solver, LargeSystemsWithoutASolutionAreReported)
+{
+    const auto m = createMesh2D(30, 25, 1.0, 1.0).MS;
+    const SpMat closed = std::get<0>(boundaryCondition(createBC(m))) - diffusionTerm(createFaceVariable(m, 1.0));
+    for (auto library : {SolverLibrary::Eigen, SolverLibrary::Automatic})
+    {
+        SolverOptions options;
+        options.library = library;
+        EXPECT_THROW(solvePDE(m, closed, constantSourceTerm(m, 1.0), options), std::runtime_error);
+    }
+}
+
 TEST(KeptSolver, AnalysesAgainIfTheOldPivotsAreNotAccurate)
 {
     // Pairs of equations. The large entries move from the diagonal to the other places.
@@ -334,10 +378,7 @@ TEST(KeptSolver, WorksAfterAFailureAndForEveryMethod)
         PDESolver solver(options);
         const VectorXd x = flat(solvePDE(m, M, b, options));
         EXPECT_LT(maxError(flat(solver.solvePDE(m, M, b)), x), 1e-9);
-        if (options.solver == LinearSolver::Iterative || hasMKL()) // SparseLU can miss a singular matrix
-        {
-            EXPECT_THROW(solver.solvePDE(m, closed, constantSourceTerm(m, 1.0)), std::runtime_error);
-        }
+        EXPECT_THROW(solver.solvePDE(m, closed, constantSourceTerm(m, 1.0)), std::runtime_error);
         EXPECT_THROW(solver.solvePDE(m, std::nan("") * M, b), std::runtime_error);
         EXPECT_LT(maxError(flat(solver.solvePDE(m, M, b)), x), 1e-9);
 

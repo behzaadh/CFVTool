@@ -60,9 +60,9 @@ surf(interiorValues(phi))
 
 `help cfvtool.solvePDE` lists the options of the solver. A complete script is [matlab/example.m](matlab/example.m). The fluid properties are not available in MATLAB.
 
-## With Intel oneMKL
+## Many time steps
 
-In a simulation with many time steps, create a solver before the time loop, one for each equation. The direct solver then analyses the structure of the matrix only once:
+Create a solver before the time loop, one for each equation. It repeats only the work that a new matrix needs, which can [save much time](../docs/solvers_and_pipeline.md#many-time-steps):
 
 ```python
 solver = cfv.PDESolver()
@@ -73,6 +73,8 @@ phi = solver.solvePDE(mesh, M, rhs)   # in every time step
 solver = PDESolver;
 phi = solver.solvePDE(mesh, M, RHS);  % in every time step
 ```
+
+## With Intel oneMKL
 
 With `CFVTOOL_ENABLE_MKL`, Python finds the DLLs of MKL by itself. MATLAB needs their folders on the `PATH` when it starts; CMake prints the folders.
 

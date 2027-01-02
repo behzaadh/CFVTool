@@ -3,8 +3,8 @@ classdef PDESolver < handle
 %   solver = PDESolver(name, value, ...) takes the options of cfvtool.solvePDE. Then, in every time step:
 %       phi = solver.solvePDE(mesh, M, RHS);
 %       x = solver.solveLinearSystem(M, RHS);
-%   With MKL, the direct solver then analyses the positions of the nonzero entries of M only once.
-%   solver.analysisCount tells how often it did; it is 0 for the other solvers.
+%   The direct solvers then factorize M only if it has changed, and the one of MKL analyses the positions
+%   of the nonzero entries only once. solver.factorizationCount and solver.analysisCount tell how often.
 
     properties (Access = private, Transient)
         id = 0
@@ -22,6 +22,9 @@ classdef PDESolver < handle
         end
         function count = analysisCount(solver)
             count = cfvtool_mex('PDESolver.analysisCount', solver.id);
+        end
+        function count = factorizationCount(solver)
+            count = cfvtool_mex('PDESolver.factorizationCount', solver.id);
         end
         function delete(solver)
             cfvtool_mex('PDESolver.delete', solver.id);

@@ -13,6 +13,7 @@
 #include "solvers/SolvePDE.hpp"
 #include "fields/FieldVariables.hpp"
 #include "internal/GridGeometry.hpp"
+#include "internal/SparseAssembly.hpp"
 
 #include <Eigen/IterativeLinearSolvers>
 #include <Eigen/SparseLU>
@@ -76,37 +77,49 @@ namespace CFVTool
         }
 #endif
 
-        VectorXd solveDirectEigen(const SpMat &A, const VectorXd &b)
+        /** @brief `Eigen::SparseLU`. Keeps its factors and uses them again for the same matrix. */
+        class EigenDirectSolver
         {
-            Eigen::SparseLU<SpMat> solver;
-            solver.compute(A);
-            const bool factorized = solver.info() == Eigen::Success;
-
-            VectorXd x;
-            if (factorized)
+        public:
+            VectorXd solve(const SpMat &A, const VectorXd &b)
             {
-                x = solver.solve(b);
-            }
-            if (A.rows() < 500)
-            {
-                // Rounding can hide a singular matrix from LU. The solution then does not satisfy the
-                // system. The comparison is written so that NaN also counts as a failure.
-                const bool solved = factorized && (A * x - b).norm() <= 1e-6 * b.norm();
-                if (!solved)
+                if (!factorized_ || !internal::sameMatrix(A, matrix_))
                 {
-                    // Unlike ColPivHouseholderQR::solve, this leaves out pivots below the threshold.
-                    Eigen::CompleteOrthogonalDecomposition<MatrixXd> qr;
-                    qr.setThreshold(1e-13);
-                    qr.compute(MatrixXd(A));
-                    x = qr.solve(b);
+                    ++factorizations_;
+                    factorized_ = false;
+                    matrix_ = A;
+                    lu_.compute(A);
+                    factorized_ = lu_.info() == Eigen::Success;
                 }
+                if (factorized_)
+                {
+                    // Rounding can hide a singular matrix from LU. The solution then does not satisfy the
+                    // system. The comparison is written so that NaN also counts as a failure.
+                    const VectorXd x = lu_.solve(b);
+                    if (relativeResidual(A, x, b) <= 1e-6)
+                    {
+                        return x;
+                    }
+                }
+                if (A.rows() >= 500)
+                {
+                    throw std::runtime_error("solveLinearSystem: the matrix is singular");
+                }
+                // Unlike ColPivHouseholderQR::solve, this leaves out pivots below the threshold.
+                Eigen::CompleteOrthogonalDecomposition<MatrixXd> qr;
+                qr.setThreshold(1e-13);
+                qr.compute(MatrixXd(A));
+                return qr.solve(b);
             }
-            else if (!factorized)
-            {
-                throw std::runtime_error("solveLinearSystem: the matrix is singular");
-            }
-            return x;
-        }
+
+            int factorizationCount() const { return factorizations_; }
+
+        private:
+            Eigen::SparseLU<SpMat> lu_;
+            SpMat matrix_; ///< the last one; the factors belong to it
+            bool factorized_ = false;
+            int factorizations_ = 0;
+        };
 
         /** @brief Eigen runs the products of BiCGSTAB in parallel only for row-major matrices. */
         using RowMajorMatrix = Eigen::SparseMatrix<double, Eigen::RowMajor>;
@@ -198,6 +211,7 @@ namespace CFVTool
     struct PDESolver::State
     {
         SolverOptions options;
+        EigenDirectSolver direct;
 #ifdef CFVTOOL_ENABLE_MKL
         internal::PardisoSolver pardiso;
 #endif
@@ -214,7 +228,7 @@ namespace CFVTool
                 return solveDirectMkl(pardiso, A, b);
             }
 #endif
-            return solveDirectEigen(A, b);
+            return direct.solve(A, b);
         }
     };
 
@@ -237,6 +251,15 @@ namespace CFVTool
         return state_->pardiso.analysisCount();
 #else
         return 0;
+#endif
+    }
+
+    int PDESolver::factorizationCount() const
+    {
+#ifdef CFVTOOL_ENABLE_MKL
+        return state_->direct.factorizationCount() + state_->pardiso.factorizationCount();
+#else
+        return state_->direct.factorizationCount();
 #endif
     }
 

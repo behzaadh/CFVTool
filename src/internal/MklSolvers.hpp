@@ -17,10 +17,11 @@ namespace CFVTool
     {
 
         /**
-         * @brief PARDISO. Keeps its analysis (ordering and symbolic factorization) for the next matrix.
+         * @brief PARDISO. Keeps its analysis (ordering and symbolic factorization) and its factors.
          *
-         * The analysis is repeated if the positions of the entries or the number of threads change, or
-         * if the kept one gives a less accurate solution.
+         * The factors are used again for the same matrix, and the analysis for a matrix with entries at
+         * the same positions. Both are repeated if the number of threads changes or if the kept ones
+         * give a less accurate solution.
          */
         class PardisoSolver
         {
@@ -36,6 +37,8 @@ namespace CFVTool
 
             /** @brief Number of analyses so far. */
             int analysisCount() const;
+            /** @brief Number of factorizations so far. */
+            int factorizationCount() const;
 
         private:
             struct Data;

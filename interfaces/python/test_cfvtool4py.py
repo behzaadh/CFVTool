@@ -147,9 +147,13 @@ class TestPython(unittest.TestCase):
         mesh = cfv.createMesh2D(40, 30, 1.0, 1.0)
         phi, M, rhs = poisson(mesh)
         solver = cfv.PDESolver()
-        for factor in (1.0, 2.0, 5.0):
-            np.testing.assert_allclose(solver.solvePDE(mesh, factor * M, rhs).value, phi.value / factor, atol=1e-9)
+        for reaction in (2.0, 5.0, 0.0):
+            changed = M + cfv.linearSourceTerm(mesh, reaction)
+            np.testing.assert_allclose(solver.solvePDE(mesh, changed, rhs).value, cfv.solvePDE(mesh, changed, rhs).value, atol=1e-9)
         self.assertEqual(solver.analysisCount, 1 if cfv.hasMKL() else 0)
+        self.assertEqual(solver.factorizationCount, 3)
+        np.testing.assert_allclose(solver.solvePDE(mesh, changed, 2.0 * rhs).value, 2.0 * phi.value, atol=1e-9)
+        self.assertEqual(solver.factorizationCount, 3)
         np.testing.assert_allclose(solver.solveLinearSystem(M, rhs), phi.value.ravel(order="F"), atol=1e-9)
         iterative = cfv.PDESolver(cfv.SolverOptions(solver=cfv.LinearSolver.Iterative))
         np.testing.assert_allclose(iterative.solvePDE(mesh, M, rhs).value, phi.value, atol=1e-7)

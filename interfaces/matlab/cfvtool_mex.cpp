@@ -9,6 +9,11 @@
 #include "../common.hpp"
 
 #include <mex.h>
+#if defined(_WIN32) && defined(_OPENMP)
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -506,6 +511,8 @@ namespace
                                     { return {fromCell(toSolver(in[0]).solvePDE(toMesh(in[1]), toSparse(in[2]), toValues(in[3])))}; }}},
             {"PDESolver.analysisCount", {1, 1, [](const Inputs &in) -> Outputs
                                          { return {fromNumber(toSolver(in[0]).analysisCount())}; }}},
+            {"PDESolver.factorizationCount", {1, 1, [](const Inputs &in) -> Outputs
+                                              { return {fromNumber(toSolver(in[0]).factorizationCount())}; }}},
             {"solveExplicitPDE", {4, 5, [](const Inputs &in) -> Outputs
                                   {
                                       const CellVariable old = toCell(in[0]);
@@ -564,8 +571,31 @@ namespace
 
 } // namespace
 
+#if defined(_WIN32) && defined(_OPENMP)
+/**
+ * Keep the OpenMP library loaded until MATLAB has ended. Its threads outlive a solve, so MATLAB would
+ * crash when it unloads the library together with this file, on exit or after "clear mex".
+ */
+static void keepOpenMP()
+{
+    static bool done = false;
+    if (!done)
+    {
+        for (const char *name : {"vcomp140.dll", "vcomp140d.dll", "libgomp-1.dll"})
+        {
+            HMODULE library = nullptr;
+            GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_PIN, name, &library);
+        }
+        done = true;
+    }
+}
+#else
+static void keepOpenMP() {}
+#endif
+
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
+    keepOpenMP();
     // mexErrMsgIdAndTxt does not return and skips destructors, so it is called after the C++ objects are gone.
     char error[1024] = "";
     const char *id = "cfvtool:error";

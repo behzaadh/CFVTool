@@ -14,7 +14,7 @@ where $\boldsymbol{\phi}$ includes ghost-cell unknowns. `solvePDE` (`solvers/Sol
 
 1. Scale rows and columns to a largest entry of 1, so that equations with very small coefficients are not mistaken for empty ones.
 2. Solve with `Eigen::SparseLU`, or with the solver chosen in `SolverOptions`.
-3. Direct solver only: if the matrix is singular and has fewer than 500 rows, use a dense orthogonal decomposition instead. This gives a least-squares solution, for example for a closed domain without a time term.
+3. Direct solver only: check that the solution satisfies the equations. If it does not, the matrix is singular. With fewer than 500 rows, a dense orthogonal decomposition then gives a least-squares solution, for example for a closed domain without a time term. A larger system throws an error.
 4. Map solution vector back to `(Nx+2)×(Ny+2)` layout (or 3D flat vector).
 5. Return `CellVariable(mesh, phival)`.
 
@@ -58,7 +58,7 @@ Times in seconds for convection and diffusion with diffusivities between 0.03 an
 
 Advice:
 
-- **1D and 2D:** keep the direct solver, with MKL in a `PDESolver` (see "Many time steps with MKL" below). On large 2D meshes without MKL, try the iterative solver: with 500 x 125 cells it was 2.4 times faster than `SparseLU`.
+- **1D and 2D:** keep the direct solver, with MKL in a `PDESolver` (see "Many time steps" below). On large 2D meshes without MKL, try the iterative solver: with 500 x 125 cells it was 2.4 times faster than `SparseLU`.
 - **Difficult systems with `ILUT`:** try `dropTolerance = 1e-4` and `fillFactor = 10`. This took a third off the time of the acidizing simulation.
 - **3D:** use the iterative solver with `ILUT`. The time and memory of a direct solver grow much faster with the mesh.
 - **Small time steps in 3D:** try `Diagonal`. The time term makes the system easy, and the cheap iterations win.
@@ -72,9 +72,9 @@ The folder [profiling](https://github.com/behzaadh/CFVTool/tree/main/profiling) 
 
 MKL is a separate library. CMake finds it in the standard folder of the Intel installer, or with `-DMKLROOT=...`. On Windows, the folders with `mkl_rt*.dll` and `libiomp5md.dll` must be on the `PATH` when a program runs. CMake prints them during the configuration, and CTest adds them for the tests.
 
-### Many time steps with MKL
+### Many time steps
 
-Before PARDISO factorizes a matrix, it analyses the positions of the nonzero entries. This takes longer than the rest of the solve, but the positions are often the same in every time step. A `PDESolver` keeps the analysis, which halved the time of the acidizing simulation in the folder `profiling`:
+A `PDESolver` repeats only the work that a new matrix needs:
 
 ```cpp
 PDESolver solver(options); // before the time loop, one for each equation
@@ -82,13 +82,23 @@ PDESolver solver(options); // before the time loop, one for each equation
 phi = solver.solvePDE(mesh, M, b);
 ```
 
-`solver.solveBlockPDE` and `solver.solveLinearSystem` work in the same way. The analysis is repeated automatically in three cases:
+`solver.solveBlockPDE` and `solver.solveLinearSystem` work in the same way. What it saves depends on the matrix:
+
+| Matrix in the next time step | Saved | Solvers | Gain in our tests |
+|------------------------------|-------|---------|-------------------|
+| The same: constant coefficients and time step | the factorization | both direct solvers | 16 times faster with `SparseLU` (300 x 150 cells, 100 time steps) |
+| New values, nonzero entries at the same positions | the analysis of the positions | PARDISO | 2 times faster (acidizing simulation in the folder `profiling`) |
+| Nonzero entries at other positions | nothing | | |
+
+The iterative solvers accept a `PDESolver` too, but do not become faster.
+
+PARDISO repeats its analysis automatically in three cases:
 
 - **The positions change.** The operators leave out exact zeros, so this happens for example when a phase starts to flow in a cell.
 - **The number of threads changes.**
 - **The solution is less accurate than after a new analysis.** The analysis also chooses pivots from the values of the matrix, and these may not suit a later one.
 
-`solver.analysisCount()` tells how often PARDISO has analysed a matrix. If it grows in every time step, `PDESolver` brings no gain. The other solvers accept a `PDESolver` too, but do not become faster. It holds the last factorization in memory until it is destroyed.
+`solver.factorizationCount()` and `solver.analysisCount()` tell how often this work was done. If both grow in every time step, `PDESolver` brings no gain. It holds the last factorization in memory until it is destroyed.
 
 ## Coupled equations
 

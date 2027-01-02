@@ -130,12 +130,15 @@ options.solver = LinearSolver::Iterative; // the default is Direct
 phi = solvePDE(mesh, M, RHS, options);
 ```
 
-With MKL, keep the solver during the time steps, as in this measurement. It then analyses the structure of the matrix only once, which halves the time:
+In a simulation with many time steps, keep the solver. It then repeats only the work that a new matrix needs:
 
 ```cpp
 PDESolver solver; // before the time loop, one for each equation
 phi = solver.solvePDE(mesh, M, RHS); // in every time step
 ```
+
+- **The matrix stays the same**, as in the first simulation above: the direct solvers factorize it only once. On a mesh of 300 x 150 cells, this was 16 times faster.
+- **Only the values change**, as in the acidizing simulation: PARDISO analyses the structure only once, which halved the time. The measurement above includes this.
 
 The [profiling](profiling/README.md) folder has all results, the settings and the programs to repeat the measurement. [Choosing a solver](docs/solvers_and_pipeline.md#choosing-a-solver) gives advice for other problems, such as 3D meshes.
 
@@ -157,6 +160,18 @@ print(phi.interior)                            # NumPy array of 50 x 50 values
 ```
 
 The [interfaces](interfaces/README.md) folder explains how to build both and has the same example for MATLAB.
+
+### Is the C++ backend faster than the original MATLAB toolbox?
+
+This is the time for the acidizing simulation of the section [Performance](#performance), run from MATLAB with the same script:
+
+| Toolbox | Threads | Time |
+|---------|---------|------|
+| Original FVTool, backslash operator | 8 | 9.5 min |
+| CFVTool from MATLAB, MKL PARDISO | 8 | **3.1 min** |
+| CFVTool from MATLAB, BiCGSTAB (without MKL) | 1 | 8.7 min |
+
+The gain depends on the solver: the default solver without MKL is slower than the original toolbox. The [full comparison](profiling/README.md#matlab-c-backend-or-original-toolbox) has all cases and advice.
 
 ## Build options
 

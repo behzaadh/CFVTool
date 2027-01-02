@@ -72,3 +72,34 @@ build/profiling/mkl_direct 8 20
 ```
 
 On Windows, programs that use MKL need its DLL folders on the `PATH`; CMake prints them. To choose other numbers of threads, run `python profiling/run_profiling.py --help`.
+
+## MATLAB: C++ backend or original toolbox?
+
+CFVTool can also be used from MATLAB, with the calculations in C++ ([interface](../interfaces/README.md#matlab)). This comparison runs the same acidizing simulation in MATLAB R2026a, once with this C++ backend and once with the original toolbox [FVTool](https://github.com/FiniteVolumeTransportPhenomena/FVTool), which is written in MATLAB. Both run the same script, [acidizing_core_flood.m](matlab/acidizing_core_flood.m).
+
+![Time of the simulation in MATLAB with the original toolbox and with the C++ backend](matlab/matlab_performance.png)
+
+| Toolbox | Solver | Threads | Linear solver [min] | Rest [min] | Total [min] | Compared with the original on as many threads |
+|---------|--------|---------|------|------|------|------|
+| Original | backslash operator of MATLAB | 1 | 8.0 | 2.1 | 10.1 | |
+| Original | backslash operator of MATLAB | 8 | 7.8 | 1.6 | 9.5 | |
+| C++ backend | MKL PARDISO | 1 | 4.2 | 1.2 | 5.4 | 1.9 times faster |
+| C++ backend | MKL PARDISO | 8 | 1.9 | 1.3 | **3.1** | 3.0 times faster |
+| C++ backend | BiCGSTAB (iterative) | 1 | 7.4 | 1.3 | 8.7 | 1.2 times faster |
+| C++ backend | SparseLU, the default without MKL | 1 | 17.6 | 1.3 | 18.9 | 1.9 times slower |
+
+- **The solver decides.** Build the interface with `CFVTOOL_ENABLE_MKL`, and keep the solver between the time steps with `cfvtool.PDESolver`, as this script does.
+- **Without MKL, do not use the default solver for large meshes.** It is slower than the backslash operator. Choose `'solver', 'iterative'`, or solve with `M\RHS`: the matrices of the interface are ordinary sparse matrices of MATLAB.
+- **The rest of the simulation** is 1.3 to 1.7 times faster. The gain is limited because MATLAB still calculates the rock properties in both cases, and the interface copies fields and matrices between MATLAB and C++.
+- **A pure C++ program** needs 2.3 instead of 3.1 minutes with PARDISO on 8 threads.
+
+All runs need 835 time steps, and the final mean porosity agrees to seven digits. The computer is the one described above, and each case was run once. [results.csv](matlab/results.csv) has the exact numbers.
+
+To repeat the measurement, build the interface, start MATLAB with the DLL folders of MKL on the `PATH`, and run in the folder of this repository:
+
+```matlab
+addpath profiling/matlab
+run_profiling('build/matlab', 'C:/path/to/FVTool')
+```
+
+This takes about an hour. `python profiling/matlab/plot_results.py` then draws the figure.

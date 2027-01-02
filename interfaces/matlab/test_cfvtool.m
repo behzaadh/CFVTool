@@ -83,10 +83,13 @@ fails(@() solvePDE(mesh, M, RHS, 'solver'))
 
 % solver that is kept between time steps
 solver = PDESolver;
-for factor = [1 2 5]
-    p = solver.solvePDE(mesh, factor*M, RHS);
-    near(factor*p.value, phi.value, 1e-9)
+for reaction = [2 5 0]
+    changed = M + linearSourceTerm(mesh, reaction);
+    near(getfield(solver.solvePDE(mesh, changed, RHS), 'value'), getfield(solvePDE(mesh, changed, RHS), 'value'), 1e-9)
 end
+assert(solver.factorizationCount == 3)
+near(getfield(solver.solvePDE(mesh, changed, 2*RHS), 'value'), 2*phi.value, 1e-9)
+assert(solver.factorizationCount == 3)
 near(solver.solveLinearSystem(M, RHS), phi.value(:), 1e-9)
 assert(solver.analysisCount == hasMKL)
 iterative = PDESolver('solver', 'iterative');
@@ -97,7 +100,18 @@ delete(solver)
 assert(~isvalid(solver))
 fails(@() PDESolver('solver', 'unknown'))
 
+% threads of a large system must not stop MATLAB when it unloads the package or exits
+setSolverThreads(4)
+large = createMesh2D(100, 100, 1, 1);
+[phi, M, RHS] = poisson(large);
+p = solvePDE(large, M, RHS, 'solver', 'iterative', 'tolerance', 1e-12);
+near(p.value, phi.value, 1e-7)
+clear mex %#ok<CLMEX>
+pause(0.5)
+
 % coupled equations
+mesh = createMesh2D(40, 30, 1, 1);
+[phi, M, RHS] = poisson(mesh);
 [p, s] = splitCells(mesh, [M, 0*M; 0*M, M]\[RHS; 2*RHS]);
 near(2*p.value, s.value, 1e-9)
 
