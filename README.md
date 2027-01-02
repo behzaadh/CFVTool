@@ -188,6 +188,8 @@ ctest --test-dir build -C Release -L unit
 
 Some tests compare the matrices with those of the original MATLAB toolbox.
 
-## Acknowledgements
+## Licence and acknowledgements
+
+CFVTool is available under the [BSD 2-Clause License](LICENSE).
 
 CFVTool started as a C++ version of the MATLAB toolbox [FVTool](https://github.com/FiniteVolumeTransportPhenomena/FVTool) by Ali Akbar Eftekhari, and most examples come from there. The steam tables are translated from [IAPWS_IF97](https://github.com/mikofski/IAPWS_IF97) by Mark Mikofski; its BSD licence is in [SteamTables.cpp](src/physics/SteamTables.cpp).

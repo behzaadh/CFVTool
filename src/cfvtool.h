@@ -213,7 +213,8 @@ namespace CFVTool
      * @defgroup cfvtool_boundary Boundary conditions
      * @brief Robin BC specification and sparse matrix assembly.
      *
-     * General face condition: \f$A\,\partial\phi/\partial n + B\,\phi = C\f$.
+     * General face condition: \f$A\,\partial\phi/\partial x + B\,\phi = C\f$. The derivative follows the axis
+     * of the side (x, y or z), not the outward normal: on `Left`, `Bottom` and `Back` it points into the domain.
      * See @ref boundary_conditions.
      * @{
      */

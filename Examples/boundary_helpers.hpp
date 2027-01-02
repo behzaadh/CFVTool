@@ -1,4 +1,4 @@
-// Short ways to fill a boundary condition a dphi/dn + b phi = c, shared by the examples.
+// Short ways to fill a boundary condition a dphi/dx + b phi = c, shared by the examples.
 #ifndef CFVTOOL_EXAMPLES_BOUNDARY_HELPERS_H
 #define CFVTOOL_EXAMPLES_BOUNDARY_HELPERS_H
 

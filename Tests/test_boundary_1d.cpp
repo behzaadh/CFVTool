@@ -30,7 +30,7 @@ TEST(Boundary1DTest, DirichletRobinForm)
     auto M = std::get<0>(bc);
     auto R = std::get<1>(bc);
 
-    // Robin BC discretization: a*dphi/dn + b*phi = c
+    // Robin BC discretization: a*dphi/dx + b*phi = c
     EXPECT_NEAR(M.coeff(0, 0), -0.5, 1e-12);
     EXPECT_NEAR(M.coeff(0, 1), -0.5, 1e-12);
     EXPECT_NEAR(R(0), -1.0, 1e-12);

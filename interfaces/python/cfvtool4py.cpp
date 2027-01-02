@@ -265,7 +265,8 @@ namespace
 
     void bindBoundary(py::module_ &m)
     {
-        py::class_<sBC> side(m, "BoundarySide", "One side of the domain: a * dphi/dn + b * phi = c, one value per face.");
+        py::class_<sBC> side(m, "BoundarySide", "One side of the domain: a * dphi/dx + b * phi = c, one value per face. "
+                                                "The derivative follows the axis of the side (x, y or z), not the outward normal.");
         const auto coefficient = [&side](const char *name, MatrixXd sBC::*member)
         {
             const auto get = [member](py::object self)

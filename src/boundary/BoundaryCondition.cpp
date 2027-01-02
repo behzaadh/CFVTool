@@ -4,7 +4,7 @@
  *
  * @details
  * For each boundary ghost cell, adds stencil rows enforcing
- * \f$A\,\partial\phi/\partial n + B\,\phi = C\f$. Corner cells in 2D/3D receive
+ * \f$A\,\partial\phi/\partial x + B\,\phi = C\f$. Corner cells in 2D/3D receive
  * combined coefficients. Uses `lin2D` / `lin3D` and @ref sparse_assembly.
  *
  * Theory: @ref boundary_conditions.
