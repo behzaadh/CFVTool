@@ -1,6 +1,6 @@
 # Python, MATLAB & Julia Interfaces
 
-CFVTool provides native bindings for **Python** (`cfvtool4py`), **MATLAB** (`cfvtool`), and **Julia** (`CFVTool`), all powered by the exact same compiled C++17 core and exposing identical function names!
+CFVTool provides native bindings for **Python** (`cfvtool4py`), **MATLAB** (`cfvtool`), and **Julia** (`CFVTool`), all powered by the exact same compiled C++17 core and exposing identical function names.
 
 Full build instructions and test scripts live in [`interfaces/README.md`](https://github.com/behzaadh/CFVTool/blob/main/interfaces/README.md).
 
@@ -23,7 +23,7 @@ Add `build/python` to `PYTHONPATH`. Fields return **NumPy arrays** and operators
 cmake -B build -S . -DCFVTOOL_BUILD_MATLAB=ON
 cmake --build build --config Release
 ```
-Add `build/matlab` to your MATLAB path (`addpath build/matlab; import cfvtool.*`). Can live side-by-side with original `FVTool`!
+Add `build/matlab` to your MATLAB path (`addpath build/matlab; import cfvtool.*`). Can live side-by-side with original `FVTool`.
 :::
 
 :::{tab-item} Julia (`CFVTool`)

@@ -65,17 +65,17 @@ int main()
 
 ## Key Teaching Takeaways
 
-1. **Machine-precision linear profiles:** On Part A, even with only $N_x = 20$ cells, the maximum error is $< 10^{-14}$ because central-difference diffusion is exact for linear functions!
-2. **Sign switch in Part B:** Notice Part A writes `Mdiff + Mbc` (since RHS is zero for interior cells), while Part B writes `Mt - Mdiff + Mbc` because `transientTerm` builds $+\partial c / \partial t$ and `diffusionTerm` builds $+\nabla\cdot(D\nabla c)$!
-3. **Comparing Implicit vs. Explicit:** Check [Chapter 6](../theory/06_transient_and_time_stepping.md) and `Examples/diffusion_explicit.cpp` to see how explicit stepping behaves on this exact same problem.
+1. **Exact linear profiles:** in Part A, the maximum error is below $10^{-14}$ with only $N_x = 20$ cells, because central-difference diffusion is exact for linear functions.
+2. **Sign switch in Part B:** Notice Part A writes `Mdiff + Mbc` (since RHS is zero for interior cells), while Part B writes `Mt - Mdiff + Mbc` because `transientTerm` builds $+\partial c / \partial t$ and `diffusionTerm` builds $+\nabla\cdot(D\nabla c)$.
+3. **Comparing Implicit vs. Explicit:** Check [Chapter 6](../theory/06_transient_and_time_stepping.md) and `Examples/diffusion_explicit.cpp` to see how explicit stepping behaves on a similar problem.
 
 :::{figure} ../figures/fig_17_explicit_stability_vs_implicit.png
 :width: 100%
 
-**What your transient curve looks like:** Panel (b) shows the implicit Euler FVM profile closely tracking the analytical `erf` solution as heat penetrates into the domain over time, while panel (a) shows why explicit Euler blows up if $\mathrm{Fo} > 0.5$.
+**What your transient curve looks like:** panel (b) shows that the implicit Euler solution stays close to the exact `erf` solution while heat moves into the domain. Panel (a) shows that explicit Euler is unstable if $\mathrm{Fo} > 0.5$.
 :::
 
 ## Student Exercises to Try
 
-1. Replace `solvePDE(...)` inside the time loop with a `PDESolver solver;` declared *before* the loop, and print `solver.factorizationCount()` after 1000 steps (it will print **`1`**!).
+1. Replace `solvePDE(...)` inside the time loop with a `PDESolver solver;` declared *before* the loop, and print `solver.factorizationCount()` after 1000 steps (it will print **`1`**).
 2. Change `D` to a spatially varying conductivity (e.g., $D = 0.2$ for $x < 25$ and $D = 1.0$ for $x \ge 25$) and compare `harmonicMean` vs. `arithmeticMean` (see `Examples/coupled_domains.cpp` and [Chapter 3: Diffusion & Harmonic Averaging](../theory/03_diffusion_and_averaging.md)).

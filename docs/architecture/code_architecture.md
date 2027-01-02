@@ -8,13 +8,13 @@
 
 ## Layered Software Architecture
 
-CFVTool is deliberately designed so that **students can read the C++ source code alongside their FVM textbook**—there is no opaque framework magic. Every mathematical concept lives in one clean, focused module:
+CFVTool is written so that **students can read the C++ source code next to their FVM textbook**. Every mathematical concept has its own module:
 
 :::{figure} ../figures/fig_21_cfvtool_architecture.png
 :name: fig-cfvtool-arch
 :width: 100%
 
-**Layered C++17 architecture of CFVTool:** Public user code (C++, Python, MATLAB, or Julia) calls modular FVM operators backed by zero-overhead compile-time coordinate metrics (`StaticGeometry`) and $O(N)$ direct sparse matrix assembly (`stencilMatrix`), feeding Eigen 5.0 / OpenMP / Intel oneMKL linear solvers.
+**Layered C++17 architecture of CFVTool:** Public user code (C++, Python, MATLAB, or Julia) calls modular FVM operators backed by compile-time coordinate metrics (`StaticGeometry`) and $O(N)$ direct sparse matrix assembly (`stencilMatrix`), feeding Eigen 5.0 / OpenMP / Intel oneMKL linear solvers.
 :::
 
 ## Source File Map (`src/`)
@@ -33,7 +33,7 @@ CFVTool is deliberately designed so that **students can read the C++ source code
 | `src/solvers/MklSolvers.cpp` | Optional multi-threaded PARDISO & FGMRES | Built when `CFVTOOL_ENABLE_MKL=ON` |
 | `src/physics/` | Reservoir rock/fluid properties & steam tables | `krw`, `kro`, `pc_drain`, `field2d`, `SteamTables`, `FluidProperties` |
 | `src/visualization/` | Zero-dependency VTK XML writer & optional Qt Graphs | `exportVtu`, `VtuWriter`, `showScalarFieldQt` |
-| `src/internal/` | Zero-overhead coordinate metrics & direct CSC assembly | `GridGeometry`, `StaticGeometry`, `withGeometry`, `stencilMatrix`, `tvdCorrection` |
+| `src/internal/` | Compile-time coordinate metrics & direct CSC assembly | `GridGeometry`, `StaticGeometry`, `withGeometry`, `stencilMatrix`, `tvdCorrection` |
 
 ## The 5 Engineering Pillars of CFVTool
 
@@ -53,20 +53,20 @@ SpMat diffusionTerm(const FaceVariable &D)
 }
 ```
 
-How does it stay fast? `withGeometry(mesh, ...)` inspects `mesh.Dimension` **once**, then instantiates `StaticGeometry<Metric<Rank, Radial, Angular>>`. Inside the cell loop, `if constexpr` eliminates unused axes and coordinate branches at **compile time**!
+How does it stay fast? `withGeometry(mesh, ...)` inspects `mesh.Dimension` **once**, then instantiates `StaticGeometry<Metric<Rank, Radial, Angular>>`. Inside the cell loop, `if constexpr` eliminates unused axes and coordinate branches at **compile time**.
 
 ### 2. $O(N)$ Direct CSC Matrix Construction (`stencilMatrix`)
-A classic beginner mistake in Eigen is calling `M.coeffRef(row, col) = val` inside a loop over 100,000 cells—causing repeated memory reallocations ($O(N^2)$ slowness!).
+A classic beginner mistake in Eigen is calling `M.coeffRef(row, col) = val` inside a loop over 100,000 cells—causing repeated memory reallocations ($O(N^2)$ slowness).
 
-CFVTool's `internal::stencilMatrix` (`src/internal/SparseAssembly.hpp`) knows at compile time that each interior cell has fixed column offsets (`-stride`, `0`, `+stride`), so it constructs Eigen's compressed sparse column (CSC) arrays directly in **two linear passes without sorting**! Irregular patterns (`boundaryCondition` and `blockMatrix`) use reserved `std::vector<Eigen::Triplet<double>>` followed by a single `setFromTriplets()`.
+CFVTool's `internal::stencilMatrix` (`src/internal/SparseAssembly.hpp`) knows at compile time that each interior cell has fixed column offsets (`-stride`, `0`, `+stride`), so it constructs Eigen's compressed sparse column (CSC) arrays directly in **two linear passes without sorting**. Irregular patterns (`boundaryCondition` and `blockMatrix`) use reserved `std::vector<Eigen::Triplet<double>>` followed by a single `setFromTriplets()`.
 
 ### 3. Unified Ghost Cells Keep Interior Stencils Branch-Free
-Every interior cell `i = 1..Nx` applies the exact same stencil formula—even cells touching the domain boundary! Boundary physics lives exclusively in the disjoint ghost rows produced by `boundaryCondition(BC)`, which makes adding operators (`M = Mconv - Mdiff + Mt + Mbc`) algebraically clean.
+Every interior cell `i = 1..Nx` applies the exact same stencil formula—even cells touching the domain boundary. Boundary physics lives exclusively in the disjoint ghost rows produced by `boundaryCondition(BC)`, which makes it possible to add the operators: `M = Mconv - Mdiff + Mt + Mbc`.
 
 ### 4. Equilibrated Linear Solvers & Cached Factorizations (`PDESolver`)
 Before solving $\mathbf{M}\boldsymbol{\phi} = \mathbf{b}$, `solveLinearSystem` scales rows and columns so the largest entry is $1$. In transient loops, `PDESolver` tracks the sparsity pattern and values:
-- **Identical matrix:** reuses the complete LU factorization (skipping both analysis and factorization!).
-- **Same sparsity pattern, new values:** MKL PARDISO skips symbolic analysis automatically (2× faster on nonlinear problems like `acidizing_core_flood.cpp`!).
+- **Identical matrix:** reuses the complete LU factorization (skipping both analysis and factorization).
+- **Same sparsity pattern, new values:** MKL PARDISO skips symbolic analysis automatically (2× faster on nonlinear problems like `acidizing_core_flood.cpp`).
 
 ### 5. True Cross-Language Consistency
-The Python (`pybind11`), MATLAB (`MEX`), and Julia (`C` ABI) wrappers all call the exact same C++17 library with identical function names, letting students prototype in Python or MATLAB and deploy in compiled C++ seamlessly.
+The Python (`pybind11`), MATLAB (`MEX`), and Julia (`C` ABI) wrappers all call the exact same C++17 library with identical function names, so a program can be written in Python or MATLAB first and translated to C++ later.

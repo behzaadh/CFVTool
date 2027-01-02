@@ -1,6 +1,6 @@
 # Worked Tutorials & Examples Gallery
 
-CFVTool ships with **30+ self-contained C++ examples** in the [`Examples/`](https://github.com/behzaadh/CFVTool/tree/main/Examples) folder. Almost every example automatically verifies its numerical solution against an analytical formula or published benchmark!
+CFVTool ships with **30+ self-contained C++ examples** in the [`Examples/`](https://github.com/behzaadh/CFVTool/tree/main/Examples) folder. Almost every example automatically verifies its numerical solution against an analytical formula or published benchmark.
 
 :::{figure} ../images/example_results.png
 :width: 100%
@@ -36,7 +36,7 @@ Start here if you are learning FVM alongside CFVTool:
 :::{grid-item-card} 4. Lid-Driven Cavity (SIMPLE + Rhie–Chow)
 :link: tutorial_lid_driven_cavity
 :link-type: doc
-**Advanced** — Walks through `lid_driven_cavity.cpp`: full incompressible Navier–Stokes solver validated against Ghia, Ghia & Shin (1982).
+**Advanced** — Walks through `lid_driven_cavity.cpp`: incompressible Navier–Stokes solver, compared with the benchmark of Ghia, Ghia & Shin (1982).
 :::
 
 ::::

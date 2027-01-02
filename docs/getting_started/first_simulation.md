@@ -2,7 +2,7 @@
 
 :::{admonition} Learning Objectives
 :class: tip
-- Translate a transient convection–diffusion PDE into 25 lines of readable C++ using CFVTool.
+- Translate a transient convection–diffusion PDE into about 25 lines of C++ using CFVTool.
 - Understand why `M = convectionUpwindTerm(u) - diffusionTerm(D) + Mbc` carries a **minus sign** in front of diffusion.
 - Interpret the physical balance between convection (translating a front) and diffusion (smoothing it).
 :::
@@ -49,7 +49,7 @@ int main()
     // 5. March forward 100 implicit Euler time steps (t = 0 -> 1.0 s)
     CellVariable phi = createCellVariable(mesh, 0.0);
     const double dt = 0.01;
-    PDESolver solver; // reuses LU factorization since Mt + M is constant!
+    PDESolver solver; // reuses LU factorization since Mt + M is constant
     for (int step = 0; step < 100; ++step)
     {
         const auto [Mt, RHSt] = transientTerm(phi, dt);
@@ -68,8 +68,21 @@ int main()
 :name: fig-first-sim-front
 :width: 100%
 
-**Propagating warm front in a 2D channel:** (a) Temperature field $\phi(x, y)$ at $t = 1.0\text{ s}$ showing the front centered at $x = u t = 1.0\text{ m}$; (b) Centerline profiles at $t = 0.30, 0.75, 1.20\text{ s}$. Convection translates the front at speed $u$, while diffusion (plus first-order upwind numerical diffusion) progressively smooths the sharp step.
+**Result of this program:** (a) $\phi(x, y)$ at $t = 1.0\text{ s}$, with the front near $x = u t = 1.0\text{ m}$; (b) profiles along the channel at three times (solid lines) and the exact solution (dashed lines). Convection moves the front with speed $u$, and diffusion makes it wider. The calculated front is wider than the exact one because of numerical diffusion.
 :::
+
+### How large is the numerical diffusion?
+
+First-order schemes act like extra diffusion. For this program, its size is known (see [Chapter 5](../theory/05_convection_diffusion_and_tvd.md)):
+
+| Source | Formula | Value |
+|---|---|---|
+| `convectionUpwindTerm` | $\frac{1}{2} u\,\Delta x$ | $0.010\text{ m}^2/\text{s}$ |
+| implicit Euler steps | $\frac{1}{2} u^2 \Delta t$ | $0.005\text{ m}^2/\text{s}$ |
+| **Numerical diffusion** | | $\mathbf{0.015}\text{ m}^2/\text{s}$ |
+| Physical diffusion $\mathcal{D}$ | | $0.010\text{ m}^2/\text{s}$ |
+
+The numerical diffusion is 1.5 times the physical one, so the front spreads as if $\mathcal{D}$ were $0.025\text{ m}^2/\text{s}$. This is acceptable in a first example, but not in a real study. Use `convectionTvdTerm`, a finer mesh and smaller time steps to reduce it.
 
 ## Line-by-Line Explanation
 
@@ -79,18 +92,18 @@ int main()
 4. **Sign Convention (`- diffusionTerm(D)`)**:
    :::{warning}
    In CFVTool, `diffusionTerm(D)` discretizes $+\nabla \cdot (\mathcal{D}\nabla\phi)$.
-   Therefore, in the equation $\frac{\partial\phi}{\partial t} + \nabla\cdot(\mathbf{u}\phi) - \nabla\cdot(\mathcal{D}\nabla\phi) = 0$, diffusion **must be subtracted**: `Mt + Mconv - Mdiff + Mbc`!
+   Therefore, in the equation $\frac{\partial\phi}{\partial t} + \nabla\cdot(\mathbf{u}\phi) - \nabla\cdot(\mathcal{D}\nabla\phi) = 0$, diffusion **must be subtracted**: `Mt + Mconv - Mdiff + Mbc`.
    :::
-5. **Reusing Factorizations (`PDESolver`)**: Because the matrix `Mt + M` never changes from step to step, keeping a `PDESolver` object outside the `for` loop factorizes the matrix **once** and runs each subsequent time step up to **16× faster**.
+5. **Reusing Factorizations (`PDESolver`)**: Because the matrix `Mt + M` never changes from step to step, keeping a `PDESolver` object outside the `for` loop factorizes the matrix **once** and makes the program much faster (16 times on a mesh of 300 × 150 cells).
 6. **ParaView Output (`exportVtu`)**: Writes a self-contained VTK XML `.vtu` file with ghost cells stripped out—open it in ParaView and click **Apply**.
 
-:::{dropdown} Student Exercise: Check the Cell Peclet Number!
+:::{dropdown} Student Exercise: Check the Cell Peclet Number
 For this simulation, $\Delta x = 2.0 / 100 = 0.02\text{ m}$, $u = 1.0\text{ m/s}$, and $\mathcal{D} = 0.01\text{ m}^2/\text{s}$.
 
 1. Compute the cell Peclet number $Pe = \frac{u\,\Delta x}{\mathcal{D}}$.
 2. What would happen if you replaced `convectionUpwindTerm(u)` with central differencing `convectionTerm(u)`?
 
 **Answer:**
-1. $Pe = \frac{1.0 \times 0.02}{0.01} = 2.0$ — right at the theoretical stability boundary for central differencing! If you halved the mesh to $N_x = 50$ ($Pe = 4 > 2$), central differencing would exhibit non-physical oscillations ("wiggles") behind the front.
-2. See [Chapter 5: Convection–Diffusion & TVD Schemes](../theory/05_convection_diffusion_and_tvd.md) to explore why this happens and how TVD flux limiters give **both** sharp fronts and zero wiggles.
+1. $Pe = \frac{1.0 \times 0.02}{0.01} = 2.0$ — exactly at the limit above which central differencing can oscillate. If you halved the mesh to $N_x = 50$ ($Pe = 4 > 2$), central differencing would show oscillations ("wiggles") near the front.
+2. See [Chapter 5: Convection–Diffusion & TVD Schemes](../theory/05_convection_diffusion_and_tvd.md) to explore why this happens and how TVD flux limiters give sharp fronts without wiggles.
 :::

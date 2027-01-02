@@ -2,11 +2,11 @@
 
 :::{admonition} Learning Objectives
 :class: tip
-Based on *Versteeg & Malalasekera (2nd ed.), Chapter 4, Chapter 11 & Appendix B*:
+Based on *Versteeg & Malalasekera (2nd ed.), Chapter 4, Chapter 11 & Appendix B*. For more depth, see *Moukalled et al. (2016), Chapter 6* (meshes) *and Section 8.5* (non-Cartesian orthogonal grids).
 - Understand the cell-centered FVM grid layout: cell centers $P$, faces $w, e, s, n$, and uniform vs. non-uniform widths.
 - Learn how CFVTool uses **ghost cells** to keep boundary stencils identical to interior stencils.
-- Master CFVTool's column-major 2D/3D linear indexing $G(i,j)$ and staggered `CellVariable` vs. `FaceVariable` arrays.
-- See how `internal::StaticGeometry` handles **9 coordinate systems** (Cartesian, Cylindrical, Polar/Radial, Spherical) with zero runtime overhead.
+- Use CFVTool's column-major 2D/3D linear indexing $G(i,j)$ and staggered `CellVariable` vs. `FaceVariable` arrays.
+- See how `internal::StaticGeometry` handles **9 coordinate systems** (Cartesian, Cylindrical, Polar/Radial, Spherical) without run-time tests of the geometry inside the loops.
 :::
 
 ## Cell-Centered Grids & Ghost Cells
@@ -14,7 +14,7 @@ Based on *Versteeg & Malalasekera (2nd ed.), Chapter 4, Chapter 11 & Appendix B*
 To discretize a 1D domain $[0, L_x]$ into $N_x$ control volumes, CFVTool places:
 - **$N_x + 1$ cell faces** at `Facecenters.X`: $x_{f,0} = 0, \dots, x_{f,N_x} = L_x$.
 - **$N_x$ interior cell centers** at `Cellcenters.X`: $x_{P,i} = \frac{1}{2}(x_{f,i} + x_{f,i+1})$ for $i = 0, \dots, N_x - 1$.
-- **2 ghost cells** (one outside the left wall at padded index `0`, and one outside the right wall at padded index `Nx + 1`) whose cell widths mirror the adjacent boundary cell!
+- **2 ghost cells** (one outside the left wall at padded index `0`, and one outside the right wall at padded index `Nx + 1`) whose cell widths mirror the adjacent boundary cell.
 
 :::{figure} ../figures/fig_04_1d_grid_ghost_cells.png
 :name: fig-1d-grid
@@ -26,7 +26,7 @@ To discretize a 1D domain $[0, L_x]$ into $N_x$ control volumes, CFVTool places:
 Why does CFVTool follow **Practice B** (defining faces first, then placing nodes at cell centroids)?
 1. Material interfaces (e.g., rock strata or composite walls) align **exactly** with control-volume faces.
 2. Domain boundaries coincide **exactly** with faces `0` and `Nx`, making flux balances exact.
-3. Non-uniform grid stretching near boundary layers is trivial: just pass a non-uniform `VectorXd` of face locations to `createMesh1D`, `createMesh2D`, or `createMesh3D`!
+3. Non-uniform grid stretching near boundary layers is simple: pass a non-uniform `VectorXd` of face locations to `createMesh1D`, `createMesh2D`, or `createMesh3D`.
 
 ```cpp
 // Uniform 1D mesh: 20 cells on [0, 50]
@@ -104,10 +104,12 @@ Inside `src/internal/GridGeometry.hpp`, every operator is written **once** using
 | Polar $\theta$ (Spherical 3D) | $\sin\theta_f / (r_P \sin\theta_P \Delta\theta)$ | $r_P$ |
 | Azimuthal $\phi$ (Spherical 3D) | $1 / (r_P \sin\theta_P \Delta\phi)$ | $r_P \sin\theta_P$ |
 
-Notice the beauty of `withGeometry(mesh, ...)`: `mesh.Dimension` is checked **once** per operator call, and the C++17 compiler emits a dedicated, branch-free loop for that exact coordinate system!
+With `withGeometry(mesh, ...)`, `mesh.Dimension` is checked **once** per operator call, and the C++17 compiler generates a separate loop for that exact coordinate system.
 
 :::{dropdown} Student Self-Check: Spherical Shell Volume
 Why does `eSpherical_1D` use $V_P = \frac{4}{3}\pi (r_e^3 - r_w^3)$ instead of the midpoint approximation $4\pi r_P^2 \Delta r$?
 
-**Answer:** Near the center of a sphere ($r \to 0$), the curvature is steep: for the innermost cell $[0, \Delta r]$, the exact shell volume is $\frac{4}{3}\pi \Delta r^3$, whereas $4\pi (\Delta r/2)^2 \Delta r = \pi \Delta r^3$ is off by **25%**! Using the exact shell volume guarantees exact mass conservation (`domainInt`) even right at $r = 0$, as verified in `Examples/diffusion_1d_spherical_transient.cpp`.
+**Answer:** The midpoint formula is inaccurate near the center of a sphere. For the innermost cell $[0, \Delta r]$, the exact shell volume is $\frac{4}{3}\pi \Delta r^3$, whereas $4\pi (\Delta r/2)^2 \Delta r = \pi \Delta r^3$ is too small by **25%**. With the exact volume, `domainInt` gives the correct amount even at $r = 0$ (see `Examples/diffusion_1d_spherical_transient.cpp`).
+
+The exact volume is *not* what makes the scheme conservative. Fluxes cancel at interior faces for any volume, as long as the operators and `cellVolume` use the same one. `eSpherical_3D` shows this: it uses the midpoint volume $r_P^2 \sin\theta_P\,\Delta r\,\Delta\theta\,\Delta\phi$ and still conserves $\phi$, but the volume of a full sphere with 4 x 6 x 8 cells is 0.4% too small. This error disappears as the mesh is refined.
 :::

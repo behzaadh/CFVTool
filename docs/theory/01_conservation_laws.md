@@ -2,7 +2,7 @@
 
 :::{admonition} Learning Objectives
 :class: tip
-Based on *Versteeg & Malalasekera (2nd ed.), Chapters 1–2*:
+Based on *Versteeg & Malalasekera (2nd ed.), Chapters 1–2*. For more depth, see *Moukalled et al. (2016), Chapters 3–5*.
 - Derive the integral control-volume balance from the general scalar transport PDE using Gauss's divergence theorem.
 - Recognize why the Finite Volume Method (FVM) guarantees **exact conservation** on any grid.
 - Classify PDEs into **Elliptic**, **Parabolic**, and **Hyperbolic** types and understand what each means for boundary conditions and numerical schemes.
@@ -100,7 +100,7 @@ $$
 $$
 
 ```cpp
-// Every PDE term is built independently and summed cleanly:
+// Every PDE term is built independently, then added:
 const SpMat M = M_trans + M_conv - M_diff + M_lin + M_bc;
 const VectorXd b = b_trans - b_const + b_bc;
 const CellVariable phi = solvePDE(mesh, M, b);
@@ -114,7 +114,7 @@ Physical behavior—and the boundary conditions you must supply—depends on the
 :name: fig-pde-class
 :width: 100%
 
-**Domains of dependence and zones of influence** for the three PDE classes: (left) **Elliptic** steady diffusion feels boundary conditions from every side simultaneously; (middle) **Parabolic** transient diffusion marches strictly forward in time; (right) **Hyperbolic** pure advection propagates signals at finite speed along characteristics $x - ut = \text{const}$.
+**Domains of dependence and zones of influence** for the three PDE classes: (left) **Elliptic** steady diffusion feels boundary conditions from every side simultaneously; (middle) **Parabolic** transient diffusion marches strictly forward in time; (right) **Hyperbolic** signals move with finite speed. The wave equation has two characteristics, $x \pm ct = \text{const}$, so its zones are cones. Pure advection has only one, $x - ut = \text{const}$.
 :::
 
 | PDE Class | Prototype Equation | Physical Example | Required Data | CFVTool Examples |
@@ -128,6 +128,6 @@ Physical behavior—and the boundary conditions you must supply—depends on the
 2. If you solve steady pure diffusion ($\alpha = 0, \mathbf{u} = 0$) with **only zero-gradient Neumann BCs** on every wall, what happens physically and algebraically?
 
 **Answers:**
-1. Dividing by $V_P$ makes the transient term simply $\alpha_P (\phi_P^{n+1}-\phi_P^n)/\Delta t$ and source terms simply $\beta_P\phi_P + \gamma_P$, keeping all equations well-scaled across Cartesian, cylindrical, and spherical meshes! (Total integral conservation is still exact because `domainInt(phi)` multiplies each cell by its matching `cellVolume(mesh)`.)
-2. Physically, any constant shift $\phi + C$ satisfies the equation and all BCs, so the steady temperature is non-unique. Algebraically, the matrix $\mathbf{M}$ is **singular** (zero eigenvalue). You must pin at least one Dirichlet or Robin point—just as `lid_driven_cavity.cpp` pins pressure at one bottom face!
+1. Dividing by $V_P$ makes the transient term simply $\alpha_P (\phi_P^{n+1}-\phi_P^n)/\Delta t$ and source terms simply $\beta_P\phi_P + \gamma_P$, keeping all equations well-scaled across Cartesian, cylindrical, and spherical meshes (Total integral conservation is still exact because `domainInt(phi)` multiplies each cell by its matching `cellVolume(mesh)`.)
+2. Physically, any constant shift $\phi + C$ satisfies the equation and all BCs, so the steady temperature is non-unique. Algebraically, the matrix $\mathbf{M}$ is **singular** (zero eigenvalue). You must fix the level with at least one Dirichlet or Robin value, as `lid_driven_cavity.cpp` does for the pressure at one bottom face. Besides this, a steady solution exists only if the sources and the boundary fluxes add up to zero; otherwise $\phi$ would rise or fall forever.
 :::

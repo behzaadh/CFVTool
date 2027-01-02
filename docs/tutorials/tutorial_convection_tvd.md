@@ -22,11 +22,11 @@ const auto central = solvePDE(m.MS, convectionTerm(uFace)       - Mdiff + Mbc, R
 const auto upwind  = solvePDE(m.MS, convectionUpwindTerm(uFace) - Mdiff + Mbc, RHSbc);
 ```
 
-At $Pe = 0.4 < 2$, **Central Differencing** achieves a max error $< 0.03$, while **Upwind** has a larger error ($\approx 0.09$) due to numerical diffusion. Try reducing `Nx` to `4` ($Pe = 2.5 > 2$) and watch Central Differencing start oscillating just like [Chapter 5: Convection–Diffusion & TVD Schemes](../theory/05_convection_diffusion_and_tvd.md)!
+At $Pe = 0.4 < 2$, the largest error of **Central Differencing** is $0.019$, while **Upwind** has $0.057$ because of numerical diffusion. Try reducing `Nx` to `4` ($Pe = 2.5 > 2$) and Central Differencing starts to oscillate, as in [Chapter 5: Convection–Diffusion & TVD Schemes](../theory/05_convection_diffusion_and_tvd.md).
 
 ## Part B: Periodic TVD Advection (`convection_tvd.cpp`)
 
-When $D = 0$ ($Pe = \infty$), a square pulse and a sine wave travel around a periodic domain of width $W = 1.0$ at constant speed $u = 0.3$. After one full revolution ($t = W / u$), the exact solution must equal the initial profile!
+When $D = 0$ ($Pe = \infty$), a square pulse and a sine wave travel around a periodic domain of width $W = 1.0$ at constant speed $u = 0.3$. After one full revolution ($t = W / u$), the exact solution must equal the initial profile.
 
 ```cpp
 auto m = createMesh1D(500, 1.0);
@@ -45,7 +45,7 @@ for (int n = 0; n < steps; ++n)
     const auto [Mt, RHSt] = transientTerm(tvd, dt);
 
     // Deferred correction loop: Mconv is the stable upwind matrix,
-    // RHSconv holds the explicit TVD anti-diffusive flux correction!
+    // RHSconv holds the explicit TVD anti-diffusive flux correction
     for (int k = 0; k < 5; ++k)
     {
         const auto [Mconv, RHSconv] = convectionTvdTerm(uFace, tvd, "SUPERBEE");
@@ -61,11 +61,11 @@ for (int n = 0; n < steps; ++n)
 :::{figure} ../figures/fig_15_tvd_advection_test.png
 :width: 100%
 
-**Why TVD schemes transform transport modeling:** After one full revolution around the periodic domain, Upwind has melted the sharp square wave into a broad Gaussian bell, while TVD (`VanLeer`, `SUPERBEE`) preserves both the steep discontinuities and the smooth sine peaks with **zero new oscillations** (`min >= -1`, `max <= +1`).
+**After one round through the periodic domain** (a similar case on 200 cells, calculated with CFVTool): upwind has smeared the square wave into a wide bell, while the TVD schemes keep the steps and the sine wave **without new oscillations** (all values stay between -1 and 1).
 :::
 
 ## Student Experiment
 
-In `Examples/convection_tvd.cpp`, change `"SUPERBEE"` to `"MinMod"`, `"VanLeer"`, `"MUSCL"`, and `"Koren"` (all built into `CFVTool::fluxLimiter`). Notice the classic CFD trade-off:
-- `"SUPERBEE"` gives the sharpest square step, but slightly squares off the top of the smooth sine wave!
-- `"VanLeer"` and `"Koren"` preserve the smooth sine crests cleanly while keeping the square wave crisp.
+In `Examples/convection_tvd.cpp`, change `"SUPERBEE"` to `"MinMod"`, `"VanLeer"`, `"MUSCL"`, and `"Koren"` (all built into `CFVTool::fluxLimiter`). Each limiter is a compromise:
+- `"SUPERBEE"` gives the sharpest square step, but flattens the top of the smooth sine wave.
+- `"VanLeer"` and `"Koren"` change the shape of the sine wave less, but make the step a little wider.

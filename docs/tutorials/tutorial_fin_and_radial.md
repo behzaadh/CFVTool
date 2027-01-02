@@ -1,6 +1,6 @@
 # Tutorial 2: 2D Cooling Fin (Robin BCs) & Polar Half-Ring
 
-In this tutorial you will master two crucial real-world skills:
+In this tutorial you will learn two things that many real problems need:
 1. Setting **2D Robin (convective) boundary conditions** with the right sign convention (`Examples/heat_conduction_fin.cpp`).
 2. Solving PDEs on **curved (polar/annular) grids** without changing a single operator call (`Examples/diffusion_radial_2d.cpp`).
 
@@ -14,14 +14,14 @@ $$
 
 Because CFVTool's Robin form $A\,\frac{\partial T}{\partial x_i} + B\,T = C$ uses the **axis direction** rather than the outward normal:
 - `Right` ($+x$ outward) and `Top` ($+y$ outward) use $A = +k/h,\; B = 1,\; C = T_{\text{air}}$.
-- `Bottom` ($-y$ outward!) uses **$A = -k/h$**, $B = 1,\; C = T_{\text{air}}$!
+- `Bottom` ($-y$ outward) uses **$A = -k/h$**, $B = 1,\; C = T_{\text{air}}$.
 
 ```cpp
 auto m = createMesh2D(50, 20, 0.1, 0.01); // 10 cm x 1 cm
 auto BC = createBC(m.MS);
 setDirichlet(BC.Left, 373.15);
 
-// Notice the minus sign on BC.Bottom!
+// Notice the minus sign on BC.Bottom
 for (auto [side, a] : {
          std::pair(&BC.Right,  +k / h),
          std::pair(&BC.Top,    +k / h),
@@ -48,11 +48,11 @@ T(x) = T_{\text{air}} + (T_{\text{base}} - T_{\text{air}})
 \qquad s = \sqrt{\frac{2h}{kW}}
 $$
 
-to within **$0.05\text{ K}$**!
+to within **$0.001\text{ K}$** (the example accepts up to $0.05\text{ K}$).
 
 ## Part B: Transient Diffusion in a Polar Half-Ring (`diffusion_radial_2d.cpp`)
 
-Now watch how effortlessly CFVTool switches from Cartesian $(x, y)$ to polar $(r, \theta)$ coordinates on the half-annulus $1 \le r \le 11,\; 0 \le \theta \le \pi$:
+The same operators also work in polar coordinates $(r, \theta)$. This example uses the half-annulus $1 \le r \le 11,\; 0 \le \theta \le \pi$:
 
 ```cpp
 const int Nr = 10, Ntheta = 20;
@@ -63,11 +63,11 @@ auto m = createMeshRadial2D(r, theta); // Sets Dimension = eRadial_2D (2.8)
 auto BC = createBC(m.MS);
 setDirichlet(BC.Left, 2.0);               // Inner arc r = 1:  phi = 2
 setDirichlet(BC.Right, 0.0);              // Outer arc r = 11: phi = 0 ...
-setDirichlet(BC.Right, 3.0, 0, Ntheta/2); // ... except first half: phi = 3!
+setDirichlet(BC.Right, 3.0, 0, Ntheta/2); // ... except first half: phi = 3
 setDirichlet(BC.Top, 0.0);                // theta = pi: phi = 0
 setDirichlet(BC.Bottom, 0.0);             // theta = 0:  phi = 0
 
-// Exact same operator calls as Cartesian! StaticGeometry applies r_f/(r_P dr) & 1/(r_P dtheta)
+// Exact same operator calls as Cartesian StaticGeometry applies r_f/(r_P dr) & 1/(r_P dtheta)
 const SpMat Mdiff = diffusionTerm(harmonicMean(createCellVariable(m.MS, 1.0)));
 const auto [Mbc, RHSbc] = boundaryCondition(BC);
 
@@ -80,7 +80,7 @@ for (int n = 0; n < 200; ++n)
 exportVtu(m.MS, c, "output/diffusion_radial_2d.vtu");
 ```
 
-Look at the top-right panel of the gallery image on the [Home Page](../index.rst): `VtuWriter` automatically maps $(r, \theta) \to (r\cos\theta, r\sin\theta)$ so the half-ring opens directly with its true curved geometry in ParaView!
+Look at the top-right panel of the gallery image on the [Home Page](../index.rst): `VtuWriter` automatically maps $(r, \theta) \to (r\cos\theta, r\sin\theta)$ so the half-ring opens directly with its true curved geometry in ParaView.
 
 :::{figure} ../figures/fig_06_coordinate_systems.png
 :width: 96%

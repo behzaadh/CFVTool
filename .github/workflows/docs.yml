@@ -45,9 +45,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends doxygen
 
-      - name: Generate educational FVM figures
-        run: python docs/scripts/generate_figures.py
-
       - name: Build Sphinx educational site
         run: sphinx-build -b html docs docs/_build/html
 

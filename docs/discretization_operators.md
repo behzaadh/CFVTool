@@ -115,7 +115,7 @@ It works on Cartesian 2D meshes and assumes that no flow crosses the domain boun
 | `convectionTvdTerm` | TVD deferred correction (all geometries) | `(SpMat, VectorXd)` |
 | `convectionTvdRHS` | TVD higher-order RHS only | `VectorXd` |
 
-TVD reconstruction relies on a flux limiter $\psi(r)$ chosen via `fluxLimiter("SUPERBEE" | "VanLeer" | "MinMod" | "MUSCL" | …)`. Upper and lower case are the same, and an unknown name throws `std::invalid_argument`. Because the limited correction depends on $\phi$, TVD solves are iterated (deferred correction): the limiter term is evaluated from the previous iterate and moved to the RHS.
+TVD reconstruction relies on a flux limiter $\psi(r)$ chosen via `fluxLimiter("SUPERBEE" | "VanLeer" | "MinMod" | "MUSCL" | …)`. Upper and lower case are the same, and an unknown name throws `std::invalid_argument`. The argument $r$ is the upstream difference divided by the downstream difference; `CHARM`, `HCUS`, `HQUICK`, `Koren` and `smart` are converted to this definition, so they differ from MATLAB FVTool. Because the limited correction depends on $\phi$, TVD solves are iterated (deferred correction): the limiter term is evaluated from the previous iterate and moved to the RHS.
 
 ## Face averaging (utilities)
 

@@ -44,7 +44,8 @@ Start Learning
       :link: theory/01_conservation_laws
       :link-type: doc
 
-      Eight visual chapters inspired by *Versteeg & Malalasekera (2nd ed.)* covering conservation
+      Eight chapters with figures, based on *Versteeg & Malalasekera (2nd ed.)* and
+      *Moukalled et al. (2016)*, covering conservation
       laws, structured grids, diffusion, boundary conditions, Peclet numbers, TVD limiters,
       time stepping, SIMPLE/Rhie–Chow, and grid convergence.
 
@@ -104,7 +105,7 @@ In CFVTool, you assemble this PDE term by term—just as you write it on paper:
      - ``convectionTerm(u)``, ``convectionUpwindTerm(u)``, ``convectionTvdTerm(u, phi, "SUPERBEE")``
    * - Diffusion
      - :math:`\nabla \cdot (\mathcal{D}\nabla\phi)`
-     - ``diffusionTerm(harmonicMean(D))`` *(enters with a minus sign!)*
+     - ``diffusionTerm(harmonicMean(D))`` *(enters with a minus sign)*
    * - Sources & sinks
      - :math:`\beta\phi + \gamma`
      - ``linearSourceTerm(beta)``, ``constantSourceTerm(gamma)``
@@ -120,7 +121,7 @@ In CFVTool, you assemble this PDE term by term—just as you write it on paper:
    :width: 100%
 
    **The CFVTool learning roadmap:** Every stage of a CFD solver—Pre-processing, Finite Volume
-   Discretization, Sparse Linear Algebra, and Post-processing—maps directly to clean, readable C++ calls.
+   Discretization, Sparse Linear Algebra, and Post-processing—maps directly to C++ calls.
 
 .. toctree::
    :maxdepth: 2

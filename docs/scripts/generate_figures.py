@@ -1,22 +1,31 @@
-"""Generate all educational diagrams and numerical benchmark figures for CFVTool docs.
+"""Draw the figures of the CFVTool guide (docs/figures).
 
-This script is self-contained (requires only numpy, scipy, and matplotlib) and runs both
-locally and inside the GitHub Actions documentation workflow. All diagrams are original
-educational illustrations inspired by Versteeg & Malalasekera (2nd ed.) and tailored to
-CFVTool's exact notation, sign conventions, and C++ API.
+All figures need "pip install numpy scipy matplotlib". Figures with calculated results use CFVTool itself:
+the Python module cfvtool4py, and for figure 22 the program lid_driven_cavity from Examples/.
+Exact solutions and the data of Ghia et al. are the only other curves. The figures are part of the
+repository, so the website is built without this script. Run it after a change of the library or of
+a figure, from the root of the repository:
 
-Usage:
-    python docs/scripts/generate_figures.py
+    cmake -B build -S . -DCFVTOOL_BUILD_PYTHON=ON
+    cmake --build build --config Release
+    python docs/scripts/generate_figures.py           # all figures
+    python docs/scripts/generate_figures.py 15 22     # only figures 15 and 22
+
+Use --build for another build folder.
 """
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ElementTree
+
 import numpy as np
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
-from scipy.special import erf
+from scipy.special import erf, erfc, erfcx
 import matplotlib
 
 matplotlib.use("Agg")
@@ -25,7 +34,9 @@ import matplotlib.patches as patches
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Wedge, Polygon
 from matplotlib.colors import LinearSegmentedColormap
 
-OUT_DIR = Path(__file__).resolve().parent.parent / "figures"
+ROOT = Path(__file__).resolve().parent.parent.parent
+OUT_DIR = ROOT / "docs" / "figures"
+BUILD_DIR = ROOT / "build"  # changed by --build
 
 # Cohesive textbook color palette matching docs/images/example_results.png
 NAVY = "#0d366b"
@@ -174,8 +185,30 @@ def draw_arrow(
 
 
 # ---------------------------------------------------------------------------
-# Lightweight 1D FVM helper mirroring CFVTool's exact ghost-cell formulation
+# CFVTool
 # ---------------------------------------------------------------------------
+def cfvtool():
+    """The Python module of CFVTool from the build folder."""
+    path = str(BUILD_DIR / "python")
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    try:
+        import cfvtool4py
+    except ImportError as error:
+        sys.exit(f"Cannot import cfvtool4py from {path}: {error}\n"
+                 "Build it with -DCFVTOOL_BUILD_PYTHON=ON, or choose the build folder with --build.")
+    return cfvtool4py
+
+
+def values(phi) -> np.ndarray:
+    """Interior values of a 1D cell field."""
+    return np.ravel(phi.interior)
+
+
+def set_side(side, coefficients: tuple[float, float, float]) -> None:
+    side.a, side.b, side.c = coefficients
+
+
 def solve_1d_fvm(
     nx: int,
     length: float,
@@ -184,77 +217,44 @@ def solve_1d_fvm(
     bc_left: tuple[float, float, float] = (0.0, 1.0, 1.0),
     bc_right: tuple[float, float, float] = (0.0, 1.0, 0.0),
     beta: float = 0.0,
-    gamma: np.ndarray | float = 0.0,
+    gamma: float = 0.0,
     scheme: str = "central",
     averaging: str = "harmonic",
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Solve steady 1D: div(u*phi) - div(D grad phi) + beta*phi + gamma = 0
-    using CFVTool's ghost-cell convention (indices 0..nx+1).
-    """
-    dx = length / nx
-    xc = (np.arange(nx) + 0.5) * dx
-    ntot = nx + 2
+    """Solve div(u phi) - div(D grad phi) + beta phi + gamma = 0 with CFVTool."""
+    cfv = cfvtool()
+    mesh = cfv.createMesh1D(nx, length)
+    BC = cfv.createBC(mesh)
+    set_side(BC.left, bc_left)
+    set_side(BC.right, bc_right)
+    Mbc, rhs = cfv.boundaryCondition(BC)
 
-    # Face diffusivity (length nx+1)
-    D_pad = np.empty(ntot)
-    D_pad[1:-1] = D_cells
-    D_pad[0] = D_cells[0]
-    D_pad[-1] = D_cells[-1]
-    if averaging == "harmonic":
-        Df = 2.0 * D_pad[:-1] * D_pad[1:] / np.maximum(D_pad[:-1] + D_pad[1:], 1e-30)
-    else:
-        Df = 0.5 * (D_pad[:-1] + D_pad[1:])
+    mean = cfv.harmonicMean if averaging == "harmonic" else cfv.arithmeticMean
+    convection = cfv.convectionTerm if scheme == "central" else cfv.convectionUpwindTerm
+    M = (
+        convection(cfv.createFaceVariable(mesh, u_val))
+        - cfv.diffusionTerm(mean(cfv.createCellVariable(mesh, np.asarray(D_cells, dtype=float))))
+        + cfv.linearSourceTerm(mesh, beta)
+        + Mbc
+    )
+    phi = cfv.solvePDE(mesh, M, rhs - cfv.constantSourceTerm(mesh, gamma))
+    return (np.arange(nx) + 0.5) * length / nx, values(phi)
 
-    M = np.zeros((ntot, ntot))
-    rhs = np.zeros(ntot)
-    gamma_arr = np.full(nx, gamma) if np.isscalar(gamma) else np.asarray(gamma)
 
-    for i in range(1, nx + 1):
-        Dw, De = Df[i - 1], Df[i]
-        # -div(D grad phi)
-        aw_d = Dw / (dx * dx)
-        ae_d = De / (dx * dx)
-        M[i, i - 1] -= aw_d
-        M[i, i + 1] -= ae_d
-        M[i, i] += aw_d + ae_d
-
-        # +div(u phi)
-        if scheme == "central":
-            M[i, i - 1] += -u_val / (2.0 * dx)
-            M[i, i + 1] += u_val / (2.0 * dx)
-        elif scheme == "upwind":
-            in_lo = max(u_val, 0.0) / dx
-            out_lo = min(u_val, 0.0) / dx
-            in_hi = min(u_val, 0.0) / dx
-            out_hi = max(u_val, 0.0) / dx
-            c_lo, c_p, c_hi = -in_lo, out_hi - out_lo, in_hi
-            if i == 1:
-                c_lo *= 0.5
-                c_p -= 0.5 * in_lo
-            if i == nx:
-                c_hi *= 0.5
-                c_p += 0.5 * in_hi
-            M[i, i - 1] += c_lo
-            M[i, i] += c_p
-            M[i, i + 1] += c_hi
-
-        # + beta * phi + gamma = 0 -> M[i,i] += beta, rhs[i] -= gamma
-        M[i, i] += beta
-        rhs[i] -= gamma_arr[i - 1]
-
-    # Ghost rows matching CFVTool BoundaryCondition.cpp
-    AL, BL, CL = bc_left
-    M[0, 0] = -(BL / 2.0 - AL / dx)
-    M[0, 1] = -(BL / 2.0 + AL / dx)
-    rhs[0] = -CL
-
-    AR, BR, CR = bc_right
-    M[nx + 1, nx + 1] = BR / 2.0 + AR / dx
-    M[nx + 1, nx] = BR / 2.0 - AR / dx
-    rhs[nx + 1] = CR
-
-    phi_pad = np.linalg.solve(M, rhs)
-    return xc, phi_pad[1:-1]
+def run_cavity(Re: int) -> tuple[np.ndarray, np.ndarray]:
+    """Run Examples/lid_driven_cavity and return u and v, with one row per y."""
+    names = ("lid_driven_cavity", "lid_driven_cavity.exe")
+    folders = (BUILD_DIR / "Examples", BUILD_DIR / "Examples" / "Release")
+    program = next((d / n for d in folders for n in names if (d / n).is_file()), None)
+    if program is None:
+        sys.exit(f"Cannot find the program lid_driven_cavity in {folders[0]}. Build the examples first.")
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / "output").mkdir()
+        subprocess.run([str(program.resolve()), str(Re)], cwd=folder, check=True, stdout=subprocess.DEVNULL)
+        cells = ElementTree.parse(Path(folder) / "output" / "lid_driven_cavity.vtu").find(".//CellData")
+        u, v = (np.array(cells.find(f"DataArray[@Name='{name}']").text.split(), dtype=float) for name in "UV")
+    n = int(round(np.sqrt(u.size)))
+    return u.reshape(n, n), v.reshape(n, n)
 
 
 # ===========================================================================
@@ -298,7 +298,7 @@ def fig_01_fvm_pipeline() -> None:
         (2.2, 0.55, 1.7, 1.1, "Fields & BC API", "createBC(mesh)\nharmonicMean(D)"),
         (4.15, 0.55, 1.75, 1.1, "Operators API", "diffusionTerm(D)\nconvection*Term(u)"),
         (6.15, 0.55, 1.6, 1.1, "Assembly API", "M = Mconv - Mdiff\n  + Mt + Mbc"),
-        (8.0, 0.55, 1.6, 1.1, "Solver API", "solvePDE(m,M,b)\nPDESolver::solve"),
+        (8.0, 0.55, 1.6, 1.1, "Solver API", "solvePDE(m,M,b)\nPDESolver"),
         (9.85, 0.55, 1.95, 1.1, "Output API", "exportVtu(m,phi)\ninteriorValues(phi)"),
     ]
     for x, y, w, h, t, s in apis:
@@ -468,23 +468,25 @@ def fig_03_pde_classification() -> None:
     for spn in ax.spines.values():
         spn.set_visible(False)
 
-    # 3. Hyperbolic: Pure Advection / Wave
+    # 3. Hyperbolic: wave equation, with the two characteristics x +- c t through the point
     ax = axes[2]
     ax.set_xlim(-0.15, 1.15)
     ax.set_ylim(-0.2, 1.15)
-    ax.set_title("Hyperbolic (Pure Advection / Wave)", color=CORAL)
-    ax.add_patch(Polygon([(0.42, 0.45), (0.65, 1.0), (0.98, 1.0)], fc=LIGHT_CORAL, ec="none", alpha=0.8))
-    ax.add_patch(Polygon([(0.42, 0.45), (0.12, 0.0), (0.35, 0.0)], fc=LIGHT_AMBER, ec="none", alpha=0.8))
-    ax.plot([0.12, 0.98], [0.0, 1.0], color=CORAL, lw=1.8)
-    ax.plot([0.35, 0.65], [0.0, 1.0], color=CORAL, lw=1.8, ls="--")
-    ax.scatter([0.42], [0.45], color=NAVY, s=55, zorder=6)
-    ax.text(0.77, 0.85, "Zone of\nInfluence", ha="center", fontsize=8.4, color=CORAL, fontweight="bold")
-    ax.text(0.24, 0.14, "Domain of\nDependence", ha="center", fontsize=8.2, color=AMBER, fontweight="bold")
+    ax.set_title("Hyperbolic (Wave Equation)", color=CORAL)
+    x0, t0, c = 0.5, 0.45, 0.7
+    low, high = c * t0, c * (1.0 - t0)
+    ax.add_patch(Polygon([(x0, t0), (x0 - high, 1.0), (x0 + high, 1.0)], fc=LIGHT_CORAL, ec="none", alpha=0.8))
+    ax.add_patch(Polygon([(x0, t0), (x0 - low, 0.0), (x0 + low, 0.0)], fc=LIGHT_AMBER, ec="none", alpha=0.8))
+    ax.plot([x0 - low, x0 + high], [0.0, 1.0], color=CORAL, lw=1.8)
+    ax.plot([x0 + low, x0 - high], [0.0, 1.0], color=CORAL, lw=1.8, ls="--")
+    ax.scatter([x0], [t0], color=NAVY, s=55, zorder=6)
+    ax.text(x0, 0.8, "Zone of\nInfluence", ha="center", fontsize=8.4, color=CORAL, fontweight="bold")
+    ax.text(x0, 0.1, "Domain of\nDependence", ha="center", fontsize=8.2, color=AMBER, fontweight="bold")
     draw_arrow(ax, (0, 0), (1.08, 0), color=INK, lw=1.5)
     draw_arrow(ax, (0, 0), (0, 1.08), color=INK, lw=1.5)
     ax.text(1.06, -0.07, "x", fontsize=10, fontweight="bold")
     ax.text(-0.08, 1.05, "t", fontsize=10, fontweight="bold")
-    ax.text(0.5, -0.18, "Finite propagation speed along\ncharacteristics (x - u t = const)", ha="center", va="top", fontsize=8.6, color=MUTED)
+    ax.text(0.5, -0.18, "Finite propagation speed along the\ncharacteristics x - c t and x + c t = const", ha="center", va="top", fontsize=8.6, color=MUTED)
     ax.set_xticks([]); ax.set_yticks([])
     for spn in ax.spines.values():
         spn.set_visible(False)
@@ -782,7 +784,7 @@ def fig_07_diffusion_stencil() -> None:
     ax2.text(4.32, 1.48, r"$J_{\mathrm{out}}$", ha="center", color=CORAL, fontweight="bold", fontsize=10)
 
     ax2.text(2.2, 0.12,
-             "Summing all CV balances cancels every shared interior face flux.\nGlobal conservation holds even on coarse grids!",
+             "Summing all CV balances cancels every shared interior face flux.\nGlobal conservation holds even on coarse grids.",
              ha="center", va="center", fontsize=9.2, color=NAVY,
              bbox=dict(boxstyle="round,pad=0.35", fc=LIGHT_TEAL, ec=TEAL, lw=1.2))
 
@@ -834,11 +836,11 @@ def fig_08_harmonic_vs_arithmetic() -> None:
     clean_ax(ax2)
     ax2.axvline(L_half, color=CORAL, ls=":", lw=1.4, label="Interface (x = 0.2 m)")
     ax2.plot(x_exact, T_exact, color=INK, lw=2.2, label="Exact analytical solution")
-    ax2.plot(xc, T_harm, "o-", color=TEAL, ms=7, lw=1.6, label="CFVTool harmonicMean (EXACT!)")
-    ax2.plot(xc, T_arith, "s--", color=CORAL, ms=6.5, lw=1.5, label=f"arithmeticMean ({err_arith:.1f} K max error)")
+    ax2.plot(xc, T_harm, "o-", color=TEAL, ms=7, lw=1.6, label="CFVTool, harmonicMean")
+    ax2.plot(xc, T_arith, "s--", color=CORAL, ms=6.5, lw=1.5, label=f"CFVTool, arithmeticMean (error up to {err_arith:.1f} K)")
     ax2.set_xlabel("Position x [m]")
     ax2.set_ylabel("Temperature T [K]")
-    ax2.set_title("1D Composite Wall (8 cells, coupled_domains.cpp)", color=NAVY)
+    ax2.set_title("Temperature on 8 Cells", color=NAVY)
     ax2.legend(loc="lower right")
 
     fig.tight_layout()
@@ -858,7 +860,7 @@ def fig_09_diffusion_benchmarks() -> None:
     xc5, T5 = solve_1d_fvm(5, L, np.full(5, k), bc_left=(0, 1, TA), bc_right=(0, 1, TB))
     xe = np.linspace(0, L, 200)
     ax.plot(xe, TA + (TB - TA) * xe / L, color=INK, lw=2.0, label="Exact: T = 800x + 100")
-    ax.plot(xc5, T5, "o", color=BLUE, ms=7.5, label="FVM (N = 5 cells)")
+    ax.plot(xc5, T5, "o", color=BLUE, ms=7.5, label="CFVTool (N = 5 cells)")
     ax.set_title("(a) Ex. 4.1: Source-Free Rod", color=NAVY)
     ax.set_xlabel("x [m]"); ax.set_ylabel("T [°C]")
     ax.legend(loc="upper left")
@@ -872,8 +874,8 @@ def fig_09_diffusion_benchmarks() -> None:
     xe = np.linspace(0, L, 200)
     Te = ((TB - TA) / L + q / (2 * k) * (L - xe)) * xe + TA
     ax.plot(xe * 100, Te, color=INK, lw=2.0, label="Exact analytical")
-    ax.plot(xc5 * 100, T5, "s--", color=CORAL, ms=6.5, lw=1.3, label="FVM (N = 5)")
-    ax.plot(xc20 * 100, T20, "o", color=TEAL, ms=4.5, label="FVM (N = 20)")
+    ax.plot(xc5 * 100, T5, "s--", color=CORAL, ms=6.5, lw=1.3, label="CFVTool (N = 5)")
+    ax.plot(xc20 * 100, T20, "o", color=TEAL, ms=4.5, label="CFVTool (N = 20)")
     ax.set_title("(b) Ex. 4.2: Uniform Heat Source", color=NAVY)
     ax.set_xlabel("x [cm]"); ax.set_ylabel("T [°C]")
     ax.legend(loc="lower center")
@@ -889,8 +891,8 @@ def fig_09_diffusion_benchmarks() -> None:
     n_val = np.sqrt(n2)
     Te = Tinf + (TB - Tinf) * np.cosh(n_val * (L - xe)) / np.cosh(n_val * L)
     ax.plot(xe, Te, color=INK, lw=2.0, label="Exact cosh profile")
-    ax.plot(xc5, T5, "s--", color=CORAL, ms=6.5, lw=1.3, label="FVM (N = 5)")
-    ax.plot(xc20, T20, "o", color=BLUE, ms=4.5, label="FVM (N = 20)")
+    ax.plot(xc5, T5, "s--", color=CORAL, ms=6.5, lw=1.3, label="CFVTool (N = 5)")
+    ax.plot(xc20, T20, "o", color=BLUE, ms=4.5, label="CFVTool (N = 20)")
     ax.set_title("(c) Ex. 4.3: Cooling Fin (Insulated Tip)", color=NAVY)
     ax.set_xlabel("x [m]"); ax.set_ylabel("T [°C]")
     ax.legend(loc="upper right")
@@ -942,7 +944,7 @@ def fig_10_boundary_ghost_cells() -> None:
     # 3. Robin convective wall & Axis Sign Convention
     ax = axes[1, 0]
     ax.set_xlim(-0.2, 4.4); ax.set_ylim(-0.2, 2.6); ax.axis("off")
-    ax.set_title("(c) Robin Convective Cooling: Axis Sign Convention!", color=CORAL, fontsize=10.5)
+    ax.set_title("(c) Robin Convective Cooling: Axis Sign Convention", color=CORAL, fontsize=10.5)
     ax.add_patch(patches.Rectangle((1.1, 0.7), 2.2, 1.2, fc=LIGHT_BLUE, ec=NAVY, lw=2.0))
     ax.text(2.2, 1.3, "Solid Domain\n(conductivity k)", ha="center", va="center", fontweight="bold", color=NAVY)
     draw_arrow(ax, (1.5, 0.35), (2.9, 0.35), color=INK, lw=1.8)
@@ -1064,7 +1066,7 @@ def fig_12_transportiveness_peclet() -> None:
     cases = [
         (0.02, r"$Pe \approx 0$  (Pure Diffusion)", "Isotropic circular contours:\nEast and West influence P equally"),
         (1.5, r"$Pe = 1.5$  (Mixed Regime)", "Contours shift downstream:\nUpstream node W gains weight"),
-        (8.0, r"$Pe \gg 2$  (Convection Dominated)", "Sharp downstream plume:\nInformation flows strictly upwind!"),
+        (8.0, r"$Pe \gg 2$  (Convection Dominated)", "Sharp downstream plume:\nInformation moves downstream"),
     ]
     for ax, (pec, title, note) in zip(axes, cases):
         # 2D Green's function for point source in uniform flow u along +x: exp(Pe*x/2) * K0(Pe*r/2)
@@ -1119,24 +1121,24 @@ def fig_13_peclet_wiggles_comparison() -> None:
     ax.set_xlabel("x [m]"); ax.set_ylabel(r"$\phi$")
     ax.legend()
 
-    # Case 2: u = 2.5, N = 5 -> Pe = 5.0 (> 2: CD wiggles!)
+    # Case 2: u = 2.5, N = 5 -> Pe = 5.0 (> 2: wiggles)
     ax = axes[1]
     clean_ax(ax)
     u = 2.5
     xc, phi_cd = solve_1d_fvm(5, L, np.full(5, D), u_val=u, bc_left=(0, 1, phi0), bc_right=(0, 1, phiL), scheme="central")
     _, phi_up = solve_1d_fvm(5, L, np.full(5, D), u_val=u, bc_left=(0, 1, phi0), bc_right=(0, 1, phiL), scheme="upwind")
     ax.plot(xe, exact_cd(xe, u), color=INK, lw=2.0, label="Exact")
-    ax.plot(xc, phi_cd, "o-", color=CORAL, ms=6.8, lw=1.7, label="Central (Pe=5: WIGGLES!)")
+    ax.plot(xc, phi_cd, "o-", color=CORAL, ms=6.8, lw=1.7, label="Central (wiggles)")
     ax.plot(xc, phi_up, "s--", color=TEAL, ms=5.8, lw=1.5, label="Upwind (bounded)")
     ax.axhline(1.0, color=GRID_GRAY, ls=":", lw=1.0)
-    ax.annotate("Unphysical\novershoot > 1!", xy=(xc[2], phi_cd[2]), xytext=(0.06, 1.32),
+    ax.annotate("Unphysical\novershoot > 1", xy=(xc[2], phi_cd[2]), xytext=(0.06, 1.32),
                 arrowprops=dict(arrowstyle="->", color=CORAL, lw=1.5), color=CORAL, fontweight="bold", fontsize=8.8)
     ax.set_title("(b) High Peclet: u = 2.5, N = 5 (Pe = 5 > 2)", color=CORAL)
     ax.set_xlabel("x [m]"); ax.set_ylabel(r"$\phi$")
     ax.set_ylim(-0.05, 1.52)
     ax.legend(loc="lower left")
 
-    # Case 3: u = 2.5, N = 20 -> Pe = 1.25 (< 2: CD recovered!)
+    # Case 3: u = 2.5, N = 20 -> Pe = 1.25 (< 2: no wiggles)
     ax = axes[2]
     clean_ax(ax)
     u = 2.5
@@ -1171,12 +1173,17 @@ def fig_14_sweby_tvd_diagram() -> None:
     upper_2nd = np.where(r <= 1.0, np.minimum(2.0 * rp, 1.0), np.minimum(rp, 2.0))
     ax.fill_between(r, lower_2nd, upper_2nd, where=(r >= 0), color=MID_BLUE, alpha=0.75, label="2nd-order TVD (Sweby) region")
 
-    # Limiters matching CFVTool FieldVariables.cpp
-    psi_minmod = np.maximum(0.0, np.minimum(1.0, r))
-    psi_vanleer = (r + np.abs(r)) / (1.0 + np.abs(r))
-    psi_muscl = np.maximum(0.0, np.minimum(np.minimum(2.0 * r, 0.5 * (r + 1.0)), 2.0))
-    psi_superbee = np.maximum(0.0, np.maximum(np.minimum(2.0 * r, 1.0), np.minimum(r, 2.0)))
-    psi_koren = np.maximum(0.0, np.minimum(np.minimum(2.0 * r, (1.0 + 2.0 * r) / 3.0), 2.0))
+    # Limiters of CFVTool, from the face values of tvdMean
+    cfv = cfvtool()
+    mesh = cfv.createMesh1D(3, 3.0)
+    velocity = cfv.createFaceVariable(mesh, 1.0)
+
+    def psi(name: str) -> np.ndarray:
+        # For the cells W = -r, P = 0 and E = 1, the value on the face between P and E is psi(r) / 2.
+        return np.array([2.0 * np.ravel(cfv.tvdMean(cfv.createCellVariable(mesh, np.array([-ri, 0.0, 1.0])), velocity, name).xvalue)[2]
+                         for ri in r])
+
+    psi_minmod, psi_vanleer, psi_muscl, psi_superbee, psi_koren = map(psi, ("MinMod", "VanLeer", "MUSCL", "SUPERBEE", "Koren"))
 
     ax.plot(r, psi_superbee, color=CORAL, lw=2.3, label="SUPERBEE (compressive upper bound)")
     ax.plot(r, psi_koren, color=PURPLE, lw=1.9, ls="-.", label="Koren")
@@ -1186,7 +1193,7 @@ def fig_14_sweby_tvd_diagram() -> None:
 
     # Reference lines: Upwind (psi=0), Central (psi=1)
     ax.axhline(1.0, color=MUTED, ls=":", lw=1.2)
-    ax.text(3.92, 1.04, "Central Differencing (psi = 1, unbounded for r < 0.5)", ha="right", fontsize=8.4, color=MUTED)
+    ax.text(3.92, 1.04, "Central Differencing (psi = 1, not TVD for r < 0.5)", ha="right", fontsize=8.4, color=MUTED)
     ax.axhline(0.0, color=INK, lw=1.0)
     ax.axvline(0.0, color=INK, lw=1.0)
     ax.scatter([1.0], [1.0], color=NAVY, s=55, zorder=8)
@@ -1221,35 +1228,22 @@ def fig_15_tvd_advection_test() -> None:
     mask_sin = (x >= 0.42) & (x <= 0.82)
     phi0[mask_sin] = np.sin(5.0 * np.pi * (x[mask_sin] - 0.42) / 0.40)
 
-    def psi_fn(r: np.ndarray, name: str) -> np.ndarray:
-        if name == "Upwind":
-            return np.zeros_like(r)
-        if name == "MinMod":
-            return np.maximum(0.0, np.minimum(1.0, r))
-        if name == "VanLeer":
-            return (r + np.abs(r)) / (1.0 + np.abs(r))
-        if name == "SUPERBEE":
-            return np.maximum(0.0, np.maximum(np.minimum(2.0 * r, 1.0), np.minimum(r, 2.0)))
-        raise ValueError(name)
+    cfv = cfvtool()
+    mesh = cfv.createMesh1D(nx, L)
+    BC = cfv.createBC(mesh)
+    BC.left.periodic = BC.right.periodic = True
+    velocity = cfv.createFaceVariable(mesh, u)
 
     def advect_tvd(name: str) -> np.ndarray:
-        phi = phi0.copy()
-        eps = 1e-14
-        for _ in range(steps):
-            # Explicit TVD flux update (2nd-order SSP-RK2 to isolate spatial accuracy cleanly)
-            def rhs(f: np.ndarray) -> np.ndarray:
-                f_m1 = np.roll(f, 1)
-                f_p1 = np.roll(f, -1)
-                diff_e = f_p1 - f
-                diff_w = f - f_m1
-                r_e = diff_w / np.where(np.abs(diff_e) < eps, np.where(diff_e >= 0, eps, -eps), diff_e)
-                face_e = f + 0.5 * psi_fn(r_e, name) * diff_e
-                face_w = np.roll(face_e, 1)
-                return -u * (face_e - face_w) / dx
+        def euler(c):
+            face = cfv.upwindMean(c, velocity) if name == "Upwind" else cfv.tvdMean(c, velocity, name)
+            return cfv.solveExplicitPDE(c, dt, -cfv.divergenceTerm(velocity * face), BC)
 
-            k1 = phi + dt * rhs(phi)
-            phi = 0.5 * phi + 0.5 * (k1 + dt * rhs(k1))
-        return phi
+        # Two-stage Runge-Kutta method, so that the error of the time steps is small.
+        phi = cfv.createCellVariable(mesh, phi0, BC)
+        for _ in range(steps):
+            phi = 0.5 * phi + 0.5 * euler(euler(phi))
+        return values(phi)
 
     res_up = advect_tvd("Upwind")
     res_mm = advect_tvd("MinMod")
@@ -1260,7 +1254,7 @@ def fig_15_tvd_advection_test() -> None:
     clean_ax(ax1); clean_ax(ax2)
 
     ax1.plot(x, phi0, color=INK, lw=2.2, ls="--", label="Exact (initial profile)")
-    ax1.plot(x, res_up, color=CORAL, lw=2.0, label="First-Order Upwind (severe smearing)")
+    ax1.plot(x, res_up, color=CORAL, lw=2.0, label="First-Order Upwind")
     ax1.plot(x, res_vl, color=BLUE, lw=2.0, label="TVD VanLeer")
     ax1.set_title("(a) Upwind False Diffusion vs. TVD VanLeer", color=NAVY)
     ax1.set_xlabel("Periodic domain x [m]"); ax1.set_ylabel(r"$\phi$")
@@ -1292,14 +1286,14 @@ def fig_16_time_stepping_stencils() -> None:
             [(0, 0), (1, 0), (2, 0)],
             [(1, 1)],
             [((0, 0), (1, 1)), ((1, 0), (1, 1)), ((2, 0), (1, 1))],
-            "No linear system!\nConditionally stable:\n" + r"$\mathrm{Fo} = \frac{D\Delta t}{\Delta x^2} \leq \frac{1}{2}$",
+            "No linear system\nConditionally stable:\n" + r"$D\,\Delta t\,/\,\Delta x^2 \leq 1/2$",
         ),
         (
             r"Crank-Nicolson ($\theta = 1/2$)" + "\n2nd-Order in Time",
             AMBER,
             [(0, 0), (1, 0), (2, 0)],
             [(0, 1), (1, 1), (2, 1)],
-            [((0, 0), (1, 0.5)), ((1, 0), (1, 0.5)), ((2, 0), (1, 0.5)), ((0, 1), (1, 0.5)), ((1, 1), (1, 0.5)), ((2, 1), (1, 0.5))],
+            [((0, 0), (1, 0)), ((2, 0), (1, 0)), ((1, 0), (1, 1)), ((0, 1), (1, 1)), ((2, 1), (1, 1))],
             "Coupled linear system\nUnconditionally stable\n(oscillation-free if Fo <= 1)",
         ),
         (
@@ -1308,7 +1302,7 @@ def fig_16_time_stepping_stencils() -> None:
             [(1, 0)],
             [(0, 1), (1, 1), (2, 1)],
             [((1, 0), (1, 1)), ((0, 1), (1, 1)), ((2, 1), (1, 1))],
-            "Coupled sparse system\nUnconditionally stable\n& always bounded (any dt!)",
+            "Coupled sparse system\nUnconditionally stable\n& always bounded (any dt)",
         ),
     ]
 
@@ -1352,22 +1346,26 @@ def fig_17_explicit_stability_vs_implicit() -> None:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.8, 4.3))
     clean_ax(ax1); clean_ax(ax2)
 
-    # Panel (a): Explicit stability test (Fo = 0.40 stable vs Fo = 0.62 unstable!)
+    # Panel (a): Explicit stability test (Fo = 0.40 stable vs Fo = 0.62 unstable)
     L, D, nx = 1.0, 1.0, 20
     dx = L / nx
     xc = (np.arange(nx) + 0.5) * dx
 
+    cfv = cfvtool()
+
+    def setup(n: int):
+        mesh = cfv.createMesh1D(n, L)
+        BC = cfv.createBC(mesh)  # zero gradient at x = L
+        set_side(BC.left, (0, 1, 1))
+        return mesh, BC, cfv.createFaceVariable(mesh, D)
+
     def run_explicit(fo: float, t_target: float) -> np.ndarray:
+        mesh, BC, Dface = setup(nx)
         dt = fo * dx * dx / D
-        steps = max(1, int(round(t_target / dt)))
-        phi = np.zeros(nx)
-        for _ in range(steps):
-            pad = np.empty(nx + 2)
-            pad[1:-1] = phi
-            pad[0] = 2.0 * 1.0 - phi[0]  # Dirichlet phi(0) = 1
-            pad[-1] = phi[-1]            # Zero-flux Neumann at x = L
-            phi = phi + fo * (pad[:-2] - 2.0 * pad[1:-1] + pad[2:])
-        return phi
+        phi = cfv.createCellVariable(mesh, 0.0, BC)
+        for _ in range(max(1, int(round(t_target / dt)))):
+            phi = cfv.solveExplicitPDE(phi, dt, cfv.divergenceTerm(Dface * cfv.gradientTerm(phi)), BC)
+        return values(phi)
 
     t_check = 0.015
     phi_stable = run_explicit(0.40, t_check)
@@ -1377,7 +1375,7 @@ def fig_17_explicit_stability_vs_implicit() -> None:
 
     ax1.plot(xe, exact_short, color=INK, lw=2.2, label="Exact erf solution")
     ax1.plot(xc, phi_stable, "o-", color=TEAL, ms=5.0, lw=1.6, label=r"Explicit Euler: $\mathrm{Fo}=0.40 \leq 0.5$ (stable)")
-    ax1.plot(xc, phi_unstable, "s--", color=CORAL, ms=5.0, lw=1.5, label=r"Explicit Euler: $\mathrm{Fo}=0.62 > 0.5$ (BLOW-UP!)")
+    ax1.plot(xc, phi_unstable, "s--", color=CORAL, ms=5.0, lw=1.5, label=r"Explicit Euler: $\mathrm{Fo}=0.62 > 0.5$ (unstable)")
     ax1.set_ylim(-0.6, 1.75)
     ax1.set_xlabel("Position x [m]"); ax1.set_ylabel(r"$\phi$")
     ax1.set_title("(a) Explicit Euler Stability Limit (Fo <= 0.5)", color=CORAL)
@@ -1387,34 +1385,21 @@ def fig_17_explicit_stability_vs_implicit() -> None:
     nx2 = 40
     dx2 = L / nx2
     xc2 = (np.arange(nx2) + 0.5) * dx2
-    # Build implicit 1D matrix: M_diff + M_bc
-    def solve_implicit(t_end: float, dt: float = 0.002) -> np.ndarray:
-        steps = int(round(t_end / dt))
-        ntot = nx2 + 2
-        Mdiff = np.zeros((ntot, ntot))
-        for i in range(1, nx2 + 1):
-            Mdiff[i, i - 1] = D / dx2**2
-            Mdiff[i, i] = -2 * D / dx2**2
-            Mdiff[i, i + 1] = D / dx2**2
-        Mbc = np.zeros((ntot, ntot))
-        bbc = np.zeros(ntot)
-        # Left Dirichlet phi=1, Right zero-flux
-        Mbc[0, 0] = -0.5; Mbc[0, 1] = -0.5; bbc[0] = -1.0
-        Mbc[nx2 + 1, nx2 + 1] = 1.0 / dx2; Mbc[nx2 + 1, nx2] = -1.0 / dx2; bbc[nx2 + 1] = 0.0
-        Mt = np.zeros((ntot, ntot))
-        for i in range(1, nx2 + 1):
-            Mt[i, i] = 1.0 / dt
-        A = Mt - Mdiff + Mbc
-        phi = np.zeros(ntot)
-        for _ in range(steps):
-            rhst = np.zeros(ntot)
-            rhst[1:-1] = phi[1:-1] / dt
-            phi = np.linalg.solve(A, rhst + bbc)
-        return phi[1:-1]
+
+    def solve_implicit(t_end: float, dt: float) -> np.ndarray:
+        mesh, BC, Dface = setup(nx2)
+        Mbc, RHSbc = cfv.boundaryCondition(BC)
+        M = Mbc - cfv.diffusionTerm(Dface)
+        phi = cfv.createCellVariable(mesh, 0.0, BC)
+        solver = cfv.PDESolver()
+        for _ in range(int(round(t_end / dt))):
+            Mt, RHSt = cfv.transientTerm(phi, dt)
+            phi = solver.solvePDE(mesh, Mt + M, RHSt + RHSbc)
+        return values(phi)
 
     times = [(0.005, BLUE), (0.02, TEAL), (0.06, AMBER)]
     for t_val, col in times:
-        phi_num = solve_implicit(t_val, dt=0.001)
+        phi_num = solve_implicit(t_val, dt=0.0005)
         phi_ex = 1.0 - erf(xe / np.sqrt(4.0 * D * t_val))
         ax2.plot(xe, phi_ex, color=col, lw=2.0, alpha=0.85)
         ax2.plot(xc2[::2], phi_num[::2], "o", color=col, ms=4.8, mfc="white", mew=1.5, label=f"t = {t_val:.3f} s (Implicit vs Exact)")
@@ -1433,52 +1418,32 @@ def fig_17_explicit_stability_vs_implicit() -> None:
 def fig_18_sparse_matrix_patterns() -> None:
     fig, axes = plt.subplots(1, 3, figsize=(11.8, 3.9))
 
-    # 1D Diffusion + BC (Nx = 10 -> 12x12)
-    nx = 10
-    n1 = nx + 2
-    M1 = np.zeros((n1, n1))
-    M1[0, 0] = M1[0, 1] = 2
-    M1[-1, -1] = M1[-1, -2] = 2
-    for i in range(1, nx + 1):
-        M1[i, i - 1] = M1[i, i] = M1[i, i + 1] = 1
+    cfv = cfvtool()
 
-    # 2D Diffusion + BC (Nx = 5, Ny = 5 -> 49x49)
-    nx2, ny2 = 5, 5
-    n2 = (nx2 + 2) * (ny2 + 2)
-    M2 = np.zeros((n2, n2))
-    def lin(i: int, j: int) -> int:
-        return i + j * (nx2 + 2)
-    for j in range(ny2 + 2):
-        for i in range(nx2 + 2):
-            idx = lin(i, j)
-            if 1 <= i <= nx2 and 1 <= j <= ny2:
-                for ni, nj in [(i, j), (i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)]:
-                    M2[idx, lin(ni, nj)] = 1
-            elif (i in (0, nx2 + 1)) != (j in (0, ny2 + 1)):
-                M2[idx, idx] = 2
-                ni = 1 if i == 0 else (nx2 if i == nx2 + 1 else i)
-                nj = 1 if j == 0 else (ny2 if j == ny2 + 1 else j)
-                M2[idx, lin(ni, nj)] = 2
-            else:
-                M2[idx, idx] = 2
+    def system(mesh):
+        """Operator and boundary matrix of a diffusion equation with zero gradients."""
+        return -cfv.diffusionTerm(cfv.createFaceVariable(mesh, 1.0)), cfv.boundaryCondition(cfv.createBC(mesh))[0]
 
-    # Coupled 2x2 block system (1D Nx=6 -> 16x16)
+    def marked(M, value: int) -> np.ndarray:
+        return value * (np.abs(M.toarray()) > 0)
+
+    operator1, bc1 = system(cfv.createMesh1D(10, 1.0))
+    M1 = marked(operator1, 1) + marked(bc1, 2)
+    operator2, bc2 = system(cfv.createMesh2D(5, 5, 1.0, 1.0))
+    M2 = marked(operator2, 1) + marked(bc2, 2)
+
+    # Two equations on a mesh of 6 cells, coupled by source terms
+    small = cfv.createMesh1D(6, 1.0)
     nb = 8
-    B = np.zeros((2 * nb, 2 * nb))
-    for blk_r in range(2):
-        for blk_c in range(2):
-            for i in range(1, nb - 1):
-                B[blk_r * nb + i, blk_c * nb + i] = 1 if blk_r == blk_c else 3
-                if blk_r == blk_c:
-                    B[blk_r * nb + i, blk_c * nb + i - 1] = 1
-                    B[blk_r * nb + i, blk_c * nb + i + 1] = 1
-            if blk_r == blk_c:
-                B[blk_r * nb, blk_c * nb] = B[blk_r * nb, blk_c * nb + 1] = 2
-                B[blk_r * nb + nb - 1, blk_c * nb + nb - 1] = B[blk_r * nb + nb - 1, blk_c * nb + nb - 2] = 2
+    operator3, bc3 = system(small)
+    coupling = cfv.linearSourceTerm(small, 1.0)
+    B = (marked(cfv.blockMatrix([[operator3, None], [None, operator3]]), 1)
+         + marked(cfv.blockMatrix([[bc3, None], [None, bc3]]), 2)
+         + marked(cfv.blockMatrix([[None, coupling], [coupling, None]]), 3))
 
     cmap_spy = matplotlib.colors.ListedColormap(["white", BLUE, AMBER, TEAL])
     mats = [
-        (M1, "(a) 1D Tridiagonal + Ghost BCs\n(12 x 12, nnz = 34)"),
+        (M1, f"(a) 1D Tridiagonal + Ghost BCs\n(12 x 12, {np.count_nonzero(M1)} nonzeros)"),
         (M2, "(b) 2D 5-Band Matrix + Ghost Ring\n(49 x 49, 5-point stencil)"),
         (B, "(c) Coupled 2x2 Block System\n(blockMatrix: Mpp, Mps, Msp, Mss)"),
     ]
@@ -1486,6 +1451,7 @@ def fig_18_sparse_matrix_patterns() -> None:
         ax.imshow(mat, cmap=cmap_spy, vmin=0, vmax=3, interpolation="nearest")
         ax.set_title(title, color=NAVY, fontsize=10.0)
         ax.set_xlabel("Column index"); ax.set_ylabel("Row index")
+        ax.locator_params(integer=True)
         if mat is B:
             ax.axhline(nb - 0.5, color=INK, lw=1.4, ls="--")
             ax.axvline(nb - 0.5, color=INK, lw=1.4, ls="--")
@@ -1518,14 +1484,14 @@ def fig_19_checkerboard_rhie_chow_simple() -> None:
         ax1.text(i + 0.5, 2.22, f"Cell {i+1}", ha="center", fontsize=8.4, color=MUTED)
         ax1.text(i + 0.5, 1.88, f"p = {pv}", ha="center", fontsize=10.5, fontweight="bold", color=ec)
 
-    # Central cell gradient at cell 3 sees p4 - p2 = 200 - 200 = 0!
+    # Central cell gradient at cell 3 sees p4 - p2 = 200 - 200 = 0
     ax1.annotate("", xy=(1.5, 2.78), xytext=(3.5, 2.78), arrowprops=dict(arrowstyle="<->", color=CORAL, lw=2.0))
-    ax1.text(2.5, 2.95, r"Central $\left.\frac{\partial p}{\partial x}\right|_{P=3} = \frac{p_4 - p_2}{2\Delta x} = \frac{200 - 200}{2\Delta x} = 0$ !",
+    ax1.text(2.5, 2.95, r"Central $\left.\frac{\partial p}{\partial x}\right|_{P=3} = \frac{p_4 - p_2}{2\Delta x} = \frac{200 - 200}{2\Delta x} = 0$",
              ha="center", va="bottom", fontsize=9.2, color=CORAL, fontweight="bold")
 
-    # Rhie-Chow face gradient sees p4 - p3 = 200 - 100 = +100!
+    # Rhie-Chow face gradient sees p4 - p3 = 200 - 100 = 100
     ax1.annotate("", xy=(2.5, 1.38), xytext=(3.5, 1.38), arrowprops=dict(arrowstyle="<->", color=TEAL, lw=2.2))
-    ax1.text(3.0, 1.15, r"Rhie-Chow face $\left.\frac{\partial p}{\partial x}\right|_e = \frac{p_4 - p_3}{\Delta x} = \frac{200 - 100}{\Delta x} \neq 0$ !",
+    ax1.text(3.0, 1.15, r"Rhie-Chow face $\left.\frac{\partial p}{\partial x}\right|_e = \frac{p_4 - p_3}{\Delta x} = \frac{200 - 100}{\Delta x} \neq 0$",
              ha="center", va="top", fontsize=9.2, color=TEAL, fontweight="bold")
 
     draw_box(
@@ -1600,8 +1566,11 @@ def fig_20_grid_convergence_order() -> None:
         err_up.append(np.sqrt(np.mean((p_up - pe) ** 2)))
         err_cd.append(np.sqrt(np.mean((p_cd - pe) ** 2)))
 
-    ax2.loglog(dxs, err_up, "s-", color=CORAL, lw=2.0, ms=6.5, label=r"Upwind Convection (slope $p \approx 1$)")
-    ax2.loglog(dxs, err_cd, "o-", color=BLUE, lw=2.0, ms=6.5, label=r"Central Convection (slope $p \approx 2$)")
+    def slope(errors: list[float]) -> float:
+        return np.log2(errors[-2] / errors[-1])  # between the two finest meshes
+
+    ax2.loglog(dxs, err_up, "s-", color=CORAL, lw=2.0, ms=6.5, label=rf"Upwind (slope {slope(err_up):.2f})")
+    ax2.loglog(dxs, err_cd, "o-", color=BLUE, lw=2.0, ms=6.5, label=rf"Central (slope {slope(err_cd):.2f})")
 
     # Reference slope lines
     ax2.loglog(dxs, 1.8 * dxs**1, "--", color=CORAL, alpha=0.55, lw=1.2, label=r"Reference $O(\Delta x)$")
@@ -1649,7 +1618,7 @@ def fig_21_cfvtool_architecture() -> None:
         5.4,
         1.25,
         "internal/GridGeometry.hpp — StaticGeometry<Metric>",
-        "Compile-time coordinate dispatch (withGeometry):\nzero geometry branches inside inner cell loops!",
+        "Compile-time coordinate dispatch (withGeometry):\nzero geometry branches inside inner cell loops",
         LIGHT_TEAL,
         TEAL,
         TEAL,
@@ -1697,10 +1666,10 @@ def fig_21_cfvtool_architecture() -> None:
 
 
 # ===========================================================================
-# FIGURE 22: Lid-Driven Cavity Validation vs Ghia, Ghia & Shin (1982)
+# FIGURE 22: Lid-Driven Cavity Compared With Ghia, Ghia & Shin (1982)
 # ===========================================================================
 def fig_22_lid_driven_cavity_ghia() -> None:
-    # Exact benchmark data from Examples/lid_driven_cavity.cpp (Ghia, Ghia & Shin 1982)
+    # Values of Ghia, Ghia & Shin (1982), as in Examples/lid_driven_cavity.cpp
     ghiaY = np.array([1.0, 0.9766, 0.9688, 0.9609, 0.9531, 0.8516, 0.7344, 0.6172, 0.5,
                       0.4531, 0.2813, 0.1719, 0.1016, 0.0703, 0.0625, 0.0547, 0.0])
     ghiaX = np.array([1.0, 0.9688, 0.9609, 0.9531, 0.9453, 0.9063, 0.8594, 0.8047, 0.5,
@@ -1718,103 +1687,39 @@ def fig_22_lid_driven_cavity_ghia() -> None:
     v1000 = np.array([0.0, -0.21388, -0.27669, -0.33714, -0.39188, -0.5155, -0.42665, -0.31966, 0.02526,
                       0.32235, 0.33075, 0.37095, 0.32627, 0.30353, 0.29012, 0.27485, 0.0])
 
-    # Genuine 2D lid-driven cavity solve at Re=100 (streamfunction-vorticity on 49x49 grid)
-    N = 49
-    h = 1.0 / (N - 1)
-    Re = 100.0
-    psi = np.zeros((N, N))
-    omega = np.zeros((N, N))
-
-    # Build sparse 2D Poisson Laplacian for fast exact psi solve: -Lap(psi) = omega
-    m_in = N - 2
-    I1 = sp.eye(m_in, format="csc")
-    D1 = sp.diags([-1.0, 2.0, -1.0], [-1, 0, 1], shape=(m_in, m_in), format="csc")
-    Lap = (sp.kron(I1, D1) + sp.kron(D1, I1)) / (h * h)
-    solve_lap = spla.factorized(Lap)
-
-    for it in range(1, 2500):
-        # 1. Thom wall vorticity boundary conditions (under-relaxed for stability)
-        w_top = -2.0 * (psi[-2, :] + h * 1.0) / (h * h)
-        w_bot = -2.0 * psi[1, :] / (h * h)
-        w_left = -2.0 * psi[:, 1] / (h * h)
-        w_right = -2.0 * psi[:, -2] / (h * h)
-        omega[-1, :] = 0.5 * omega[-1, :] + 0.5 * w_top
-        omega[0, :] = 0.5 * omega[0, :] + 0.5 * w_bot
-        omega[:, 0] = 0.5 * omega[:, 0] + 0.5 * w_left
-        omega[:, -1] = 0.5 * omega[:, -1] + 0.5 * w_right
-
-        # 2. Exact Poisson solve for streamfunction psi
-        psi_old = psi.copy()
-        psi[1:-1, 1:-1] = solve_lap(omega[1:-1, 1:-1].ravel()).reshape(m_in, m_in)
-
-        # 3. Interior vorticity advection-diffusion update (central, Re_h = 100/48 ~ 2.08 -> relaxed)
-        u_c = (psi[2:, 1:-1] - psi[:-2, 1:-1]) / (2.0 * h)
-        v_c = -(psi[1:-1, 2:] - psi[1:-1, :-2]) / (2.0 * h)
-        # Upwind convection for guaranteed stability at every step
-        dw_dx = np.where(
-            u_c >= 0,
-            (omega[1:-1, 1:-1] - omega[1:-1, :-2]) / h,
-            (omega[1:-1, 2:] - omega[1:-1, 1:-1]) / h,
-        )
-        dw_dy = np.where(
-            v_c >= 0,
-            (omega[1:-1, 1:-1] - omega[:-2, 1:-1]) / h,
-            (omega[2:, 1:-1] - omega[1:-1, 1:-1]) / h,
-        )
-        omega_new = 0.25 * (
-            omega[2:, 1:-1]
-            + omega[:-2, 1:-1]
-            + omega[1:-1, 2:]
-            + omega[1:-1, :-2]
-            - Re * h * h * (u_c * dw_dx + v_c * dw_dy)
-        )
-        omega[1:-1, 1:-1] = 0.6 * omega[1:-1, 1:-1] + 0.4 * omega_new
-
-        if it > 100 and np.max(np.abs(psi - psi_old)) < 1e-7:
-            break
-
-    u_grid = np.zeros((N, N))
-    v_grid = np.zeros((N, N))
-    u_grid[1:-1, :] = (psi[2:, :] - psi[:-2, :]) / (2 * h)
-    u_grid[-1, :] = 1.0
-    v_grid[:, 1:-1] = -(psi[:, 2:] - psi[:, :-2]) / (2 * h)
-    speed = np.sqrt(u_grid**2 + v_grid**2)
-    coords = np.linspace(0, 1, N)
-    X, Y = np.meshgrid(coords, coords)
+    results = {Re: run_cavity(Re) for Re in (100, 400, 1000)}
+    u, v = results[100]
+    N = len(u)  # odd, so a row of cells lies on each centerline
+    coords = (np.arange(N) + 0.5) / N
+    with_walls = np.concatenate([[0.0], coords, [1.0]])
 
     fig, axes = plt.subplots(1, 3, figsize=(12.2, 4.1))
 
-    # Panel (a): Speed & Streamlines
+    # Panel (a): speed and streamlines
     ax = axes[0]
-    im = ax.contourf(X, Y, speed, levels=24, cmap=BLUES_CMAP)
-    ax.streamplot(X, Y, u_grid, v_grid, color=NAVY, density=1.15, linewidth=0.85, arrowsize=0.8)
+    im = ax.contourf(coords, coords, np.hypot(u, v), levels=24, cmap=BLUES_CMAP)
+    ax.streamplot(coords, coords, u, v, color=NAVY, density=1.15, linewidth=0.85, arrowsize=0.8)
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1)
     ax.set_aspect("equal")
-    ax.set_title("(a) Cavity Flow Field (Re = 100)", color=NAVY)
+    ax.set_title("(a) Streamlines, Re = 100", color=NAVY)
     ax.set_xlabel("x / L"); ax.set_ylabel("y / L")
-    fig.colorbar(im, ax=ax, shrink=0.82, label="|u| / U_lid")
+    fig.colorbar(im, ax=ax, shrink=0.82, label=r"speed / $U_{\mathrm{lid}}$")
 
-    # Panel (b): Vertical centerline u(y) vs Ghia
-    ax = axes[1]
-    clean_ax(ax)
-    mid = N // 2
-    ax.plot(u_grid[:, mid], coords, color=BLUE, lw=2.2, label="FVM solution (Re=100)")
-    ax.scatter(u100, ghiaY, color=CORAL, s=36, zorder=6, label="Ghia et al. (Re=100)")
-    ax.plot(u400, ghiaY, "s--", color=TEAL, ms=4.2, lw=1.1, alpha=0.85, label="Ghia et al. (Re=400)")
-    ax.plot(u1000, ghiaY, "^:", color=AMBER, ms=4.2, lw=1.1, alpha=0.85, label="Ghia et al. (Re=1000)")
-    ax.set_title("(b) Centerline u(y) at x = L/2", color=NAVY)
-    ax.set_xlabel(r"$u / U_{\mathrm{lid}}$"); ax.set_ylabel("y / L")
-    ax.legend(loc="lower right", fontsize=8.0)
-
-    # Panel (c): Horizontal centerline v(x) vs Ghia
-    ax = axes[2]
-    clean_ax(ax)
-    ax.plot(coords, v_grid[mid, :], color=BLUE, lw=2.2, label="FVM solution (Re=100)")
-    ax.scatter(ghiaX, v100, color=CORAL, s=36, zorder=6, label="Ghia et al. (Re=100)")
-    ax.plot(ghiaX, v400, "s--", color=TEAL, ms=4.2, lw=1.1, alpha=0.85, label="Ghia et al. (Re=400)")
-    ax.plot(ghiaX, v1000, "^:", color=AMBER, ms=4.2, lw=1.1, alpha=0.85, label="Ghia et al. (Re=1000)")
-    ax.set_title("(c) Centerline v(x) at y = L/2", color=NAVY)
-    ax.set_xlabel("x / L"); ax.set_ylabel(r"$v / U_{\mathrm{lid}}$")
-    ax.legend(loc="upper right", fontsize=8.0)
+    # Panels (b) and (c): lines are CFVTool, markers are Ghia et al.
+    styles = {100: (BLUE, "o", u100, v100), 400: (TEAL, "s", u400, v400), 1000: (AMBER, "^", u1000, v1000)}
+    for Re, (color, marker, ghia_u, ghia_v) in styles.items():
+        u, v = results[Re]
+        axes[1].plot(np.concatenate([[0.0], u[:, N // 2], [1.0]]), with_walls, color=color, lw=1.9, label=f"CFVTool, Re = {Re}")
+        axes[1].plot(ghia_u, ghiaY, marker, color=color, ms=5.0, mfc="white", mew=1.4, label=f"Ghia et al., Re = {Re}")
+        axes[2].plot(with_walls, np.concatenate([[0.0], v[N // 2, :], [0.0]]), color=color, lw=1.9)
+        axes[2].plot(ghiaX, ghia_v, marker, color=color, ms=5.0, mfc="white", mew=1.4)
+    for ax in axes[1:]:
+        clean_ax(ax)
+    axes[1].set_title("(b) u on the Centerline x = L/2", color=NAVY)
+    axes[1].set_xlabel(r"$u / U_{\mathrm{lid}}$"); axes[1].set_ylabel("y / L")
+    axes[1].legend(loc="lower right", fontsize=7.6)
+    axes[2].set_title("(c) v on the Centerline y = L/2", color=NAVY)
+    axes[2].set_xlabel("x / L"); axes[2].set_ylabel(r"$v / U_{\mathrm{lid}}$")
 
     fig.tight_layout()
     save_fig(fig, "fig_22_lid_driven_cavity_ghia.png")
@@ -1824,66 +1729,48 @@ def fig_22_lid_driven_cavity_ghia() -> None:
 # FIGURE 23: First Simulation — Warm Front Propagating in a Channel
 # ===========================================================================
 def fig_23_first_sim_front() -> None:
-    # Matches README / getting_started/first_simulation.md:
-    # Lx = 2.0, u = 1.0, D = 0.01, phi(x=0)=1, dphi/dx(x=2)=0, dt = 0.01
-    nx = 100
-    Lx = 2.0
-    dx = Lx / nx
-    u, D, dt = 1.0, 0.01, 0.01
-    xc = (np.arange(nx) + 0.5) * dx
+    # The program of docs/getting_started/first_simulation.md
+    cfv = cfvtool()
+    Lx, u, D, dt = 2.0, 1.0, 0.01, 0.01
+    mesh = cfv.createMesh2D(100, 50, Lx, 1.0)
+    BC = cfv.createBC(mesh)
+    set_side(BC.left, (0, 1, 1))
+    Mbc, RHSbc = cfv.boundaryCondition(BC)
+    velocity = cfv.createFaceVariable(mesh, u)
+    velocity.yvalue = 0.0
+    M = cfv.convectionUpwindTerm(velocity) - cfv.diffusionTerm(cfv.createFaceVariable(mesh, D)) + Mbc
 
-    # Build sparse implicit matrix: (I/dt + M_conv_upwind - M_diff + M_bc)
-    ntot = nx + 2
-    M = np.zeros((ntot, ntot))
-    for i in range(1, nx + 1):
-        M[i, i] += 1.0 / dt + 2.0 * D / dx**2
-        M[i, i - 1] -= D / dx**2
-        M[i, i + 1] -= D / dx**2
-        # Upwind convection u > 0
-        in_lo = u / dx
-        out_hi = u / dx
-        if i == 1:
-            M[i, i - 1] += -0.5 * in_lo
-            M[i, i] += out_hi - 0.5 * in_lo
-        else:
-            M[i, i - 1] += -in_lo
-            M[i, i] += out_hi
-    # Left Dirichlet phi = 1; Right zero-gradient
-    M[0, 0] = -0.5; M[0, 1] = -0.5
-    M[nx + 1, nx + 1] = 1.0 / dx; M[nx + 1, nx] = -1.0 / dx
-    bbc = np.zeros(ntot); bbc[0] = -1.0
+    phi = cfv.createCellVariable(mesh, 0.0)
+    solver = cfv.PDESolver()
+    profiles = {}
+    for step in range(1, 101):
+        Mt, RHSt = cfv.transientTerm(phi, dt)
+        phi = solver.solvePDE(mesh, Mt + M, RHSt + RHSbc)
+        if step in (25, 50, 100):
+            profiles[step * dt] = phi.interior[:, 25].copy()
+    xc = (np.arange(100) + 0.5) * Lx / 100
 
-    phi = np.zeros(ntot)
-    snaps = {}
-    for step in range(1, 151):
-        rhst = np.zeros(ntot)
-        rhst[1:-1] = phi[1:-1] / dt
-        phi = np.linalg.solve(M, rhst + bbc)
-        if step in (30, 75, 120):
-            snaps[step * dt] = phi[1:-1].copy()
+    def exact(x: np.ndarray, t: float) -> np.ndarray:
+        """Solution for a channel without end (Ogata and Banks)."""
+        s = np.sqrt(4.0 * D * t)
+        b = (x + u * t) / s
+        return 0.5 * (erfc((x - u * t) / s) + np.exp(u * x / D - b * b) * erfcx(b))
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.4, 3.9), gridspec_kw={"width_ratios": [1.15, 1.0]})
-
-    # Left: 2D channel heatmap at t = 1.0 s (step 100)
-    # Re-run to t=1.0
-    phi_1 = np.zeros(ntot)
-    for _ in range(100):
-        rhst = np.zeros(ntot); rhst[1:-1] = phi_1[1:-1] / dt
-        phi_1 = np.linalg.solve(M, rhst + bbc)
-    grid2d = np.tile(phi_1[1:-1], (25, 1))
-    im = ax1.imshow(grid2d, extent=[0, Lx, 0, 1.0], origin="lower", cmap=BLUES_CMAP, aspect="auto", vmin=0, vmax=1)
-    ax1.set_title("(a) 2D Channel Warm Front at t = 1.0 s (step 100)", color=NAVY)
+    im = ax1.imshow(phi.interior.T, extent=[0, Lx, 0, 1.0], origin="lower", cmap=BLUES_CMAP, aspect="auto", vmin=0, vmax=1)
+    ax1.set_title("(a) Warm Front at t = 1.0 s", color=NAVY)
     ax1.set_xlabel("x [m]"); ax1.set_ylabel("y [m]")
     draw_arrow(ax1, (0.2, 0.5), (0.75, 0.5), color="white", lw=2.2)
     ax1.text(0.47, 0.62, "u = 1.0 m/s", ha="center", color="white", fontweight="bold", fontsize=9.5)
     fig.colorbar(im, ax=ax1, shrink=0.88, label=r"$\phi$ (temperature)")
 
-    # Right: 1D centerline profiles at t = 0.3, 0.75, 1.2 s
     clean_ax(ax2)
-    for (t_val, arr), col in zip(snaps.items(), [BLUE, TEAL, CORAL]):
-        ax2.plot(xc, arr, lw=2.2, color=col, label=f"t = {t_val:.2f} s  (front at x ≈ {u*t_val:.2f} m)")
-        ax2.axvline(u * t_val, color=col, ls=":", lw=1.1, alpha=0.65)
-    ax2.set_title("(b) Convection Translates, Diffusion Smooths the Front", color=NAVY)
+    x = np.linspace(0, Lx, 400)
+    for (t, profile), color in zip(profiles.items(), [BLUE, TEAL, CORAL]):
+        ax2.plot(xc, profile, lw=2.2, color=color, label=f"CFVTool, t = {t:.2f} s")
+        ax2.plot(x, exact(x, t), lw=1.4, ls="--", color=color)
+    ax2.plot([], [], lw=1.4, ls="--", color=MUTED, label="Exact solutions")
+    ax2.set_title("(b) Profiles Along the Channel", color=NAVY)
     ax2.set_xlabel("x [m]"); ax2.set_ylabel(r"$\phi(x, t)$")
     ax2.set_ylim(-0.05, 1.08)
     ax2.legend(loc="upper right", fontsize=8.4)
@@ -1893,8 +1780,14 @@ def fig_23_first_sim_front() -> None:
 
 
 def main() -> None:
+    global BUILD_DIR
+    parser = argparse.ArgumentParser(description="Draw the figures of the CFVTool guide.")
+    parser.add_argument("figures", nargs="*", type=int, help="numbers of the figures; all without this")
+    parser.add_argument("--build", type=Path, default=BUILD_DIR, help="build folder of CFVTool (default: build)")
+    arguments = parser.parse_args()
+    BUILD_DIR = arguments.build.resolve()
+
     setup_style()
-    print(f"Generating CFVTool educational figures in {OUT_DIR} ...")
     generators = [
         fig_01_fvm_pipeline,
         fig_02_control_volume_balance,
@@ -1920,15 +1813,15 @@ def main() -> None:
         fig_22_lid_driven_cavity_ghia,
         fig_23_first_sim_front,
     ]
-    for fn in generators:
-        fn()
-    # Keep profiling/solver_performance.png synced inside docs/images/ for Sphinx
-    src_perf = Path(__file__).resolve().parent.parent.parent / "profiling" / "solver_performance.png"
-    dst_perf = Path(__file__).resolve().parent.parent / "images" / "solver_performance.png"
-    if src_perf.exists():
-        dst_perf.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src_perf, dst_perf)
-    print(f"Done! Generated {len(generators)} figures.")
+    unknown = [n for n in arguments.figures if not 1 <= n <= len(generators)]
+    if unknown:
+        parser.error(f"no figure {unknown[0]}; choose 1 to {len(generators)}")
+    print(f"Drawing figures in {OUT_DIR}")
+    for number, draw in enumerate(generators, start=1):
+        if not arguments.figures or number in arguments.figures:
+            draw()
+    # The website shows the solver comparison of profiling/.
+    shutil.copy2(ROOT / "profiling" / "solver_performance.png", ROOT / "docs" / "images" / "solver_performance.png")
 
 
 if __name__ == "__main__":

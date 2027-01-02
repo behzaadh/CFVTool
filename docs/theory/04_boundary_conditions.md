@@ -2,9 +2,9 @@
 
 :::{admonition} Learning Objectives
 :class: tip
-Based on *Versteeg & Malalasekera (2nd ed.), Chapters 4 & 9*:
-- Master CFVTool's **unified Robin boundary condition** $A\,\frac{\partial\phi}{\partial n_{\text{axis}}} + B\,\phi = C$.
-- Avoid the #1 student bug: understand the **axis-direction sign convention** on `Left`/`Bottom`/`Back` vs. `Right`/`Top`/`Front`.
+Based on *Versteeg & Malalasekera (2nd ed.), Chapters 4 & 9*. For more depth, see *Moukalled et al. (2016), Sections 5.3 and 8.3*.
+- Use CFVTool's **unified Robin boundary condition** $A\,\frac{\partial\phi}{\partial n_{\text{axis}}} + B\,\phi = C$.
+- Avoid the most common mistake: understand the **axis-direction sign convention** on `Left`/`Bottom`/`Back` vs. `Right`/`Top`/`Front`.
 - Derive the exact ghost-cell linear equations assembled by `boundaryCondition(BC)` and `cellBoundary(phi, BC)`.
 - Understand periodic boundaries and why pure Neumann systems are singular.
 :::
@@ -19,7 +19,7 @@ $$
 
 *(with $\partial/\partial y$ on `Bottom`/`Top`, $\partial/\partial z$ on `Back`/`Front`, and the matching curvilinear coordinate derivative on cylindrical/polar/spherical meshes).*
 
-By choosing the three numbers $(A, B, C)$, you represent every physical boundary condition seamlessly:
+By choosing the three numbers $(A, B, C)$, you can represent every boundary condition in this table:
 
 | Physical Boundary | $A$ | $B$ | $C$ | Physical Meaning |
 |---|---|---|---|---|
@@ -31,10 +31,10 @@ By choosing the three numbers $(A, B, C)$, you represent every physical boundary
 | **Periodic** (cyclic wrap-around) | — | — | — | Set `BC.Left.Periodic = true; BC.Right.Periodic = true;` |
 
 :::{warning}
-**Watch the Axis Sign on Left / Bottom / Back!**
-The derivative in $A\,\frac{\partial\phi}{\partial x} + B\phi = C$ always points in the **positive coordinate direction** ($+x, +y, +z$), **not** the outward normal $\mathbf{n}$!
+**Watch the Axis Sign on Left / Bottom / Back**
+The derivative in $A\,\frac{\partial\phi}{\partial x} + B\phi = C$ always points in the **positive coordinate direction** ($+x, +y, +z$), **not** the outward normal $\mathbf{n}$.
 - On `Right`, `Top`, and `Front`, the outward normal points in the $+x, +y, +z$ direction, so convective heat loss $-k\frac{\partial T}{\partial x} = h(T - T_\infty)$ rearranges to $(+k/h)\frac{\partial T}{\partial x} + T = T_\infty$ $\Rightarrow$ $A = +k/h$.
-- On `Left`, `Bottom`, and `Back`, the outward normal points in the $-x, -y, -z$ direction, so convective heat loss $+k\frac{\partial T}{\partial x} = h(T - T_\infty)$ rearranges to $(-k/h)\frac{\partial T}{\partial x} + T = T_\infty$ $\Rightarrow$ $A = -k/h$!
+- On `Left`, `Bottom`, and `Back`, the outward normal points in the $-x, -y, -z$ direction, so convective heat loss $+k\frac{\partial T}{\partial x} = h(T - T_\infty)$ rearranges to $(-k/h)\frac{\partial T}{\partial x} + T = T_\infty$ $\Rightarrow$ $A = -k/h$.
 
 Check `Examples/heat_conduction_fin.cpp` to see this exact sign flip in action (`Right` and `Top` use $+k/h$, while `Bottom` uses $-k/h$).
 :::
@@ -98,10 +98,10 @@ $$
 | `Bottom`, `Top` | — | $N_x \times 1$ | $N_x \times N_z$ |
 | `Back`, `Front` | — | — | $N_x \times N_y$ |
 
-Because `A`, `B`, and `C` are Eigen matrices with one entry per boundary face, you can set **piecewise or spatially varying BCs** effortlessly—for example, heating only the first half of the outer arc in `Examples/diffusion_radial_2d.cpp`, or pinning pressure at a single bottom face in `Examples/lid_driven_cavity.cpp`:
+Because `A`, `B`, and `C` are Eigen matrices with one entry per boundary face, you can set **piecewise or spatially varying BCs**, for example heating only the first half of the outer arc in `Examples/diffusion_radial_2d.cpp`, or pinning pressure at a single bottom face in `Examples/lid_driven_cavity.cpp`:
 
 ```cpp
-// Pin pressure at ONE boundary face (prevents pure-Neumann singularity!)
+// Pin pressure at ONE boundary face (a pure Neumann problem is singular)
 BoundaryCondition P_BC = createBC(mesh); // zero gradient everywhere
 P_BC.Bottom.A(N / 2, 0) = 0.0;
 P_BC.Bottom.B(N / 2, 0) = 1.0;
@@ -109,7 +109,7 @@ P_BC.Bottom.C(N / 2, 0) = 0.0;
 ```
 
 :::{tip}
-Always use `.setConstant(val)`, `.setZero()`, or `.setOnes()` when setting an entire boundary side—never assign a scalar or resize the matrix, because `boundaryCondition()` validates dimensions and throws `std::invalid_argument` if a boundary array has the wrong size!
+Always use `.setConstant(val)`, `.setZero()`, or `.setOnes()` when setting an entire boundary side—never assign a scalar or resize the matrix, because `boundaryCondition()` validates dimensions and throws `std::invalid_argument` if a boundary array has the wrong size.
 :::
 
 :::{dropdown} Student Self-Check: Dirichlet Ghost Reflection
@@ -117,5 +117,5 @@ Suppose a 1D left wall has Dirichlet temperature $T_w = 100^\circ\text{C}$ ($A_L
 
 **Answer:**
 $T_0 = \frac{100 - 120(1/2)}{1/2} = 2(100) - 120 = 80^\circ\text{C}$.
-Then $\frac{1}{2}(T_0 + T_1) = \frac{1}{2}(80 + 120) = 100^\circ\text{C}$ — exact at the wall!
+Then $\frac{1}{2}(T_0 + T_1) = \frac{1}{2}(80 + 120) = 100^\circ\text{C}$ — exact at the wall.
 :::

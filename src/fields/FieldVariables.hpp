@@ -131,8 +131,12 @@ namespace CFVTool
      * @brief Return a flux-limiter functor by name.
      * @param name `SUPERBEE` (default), `MinMod`, `VanLeer`, `VanAlbada1/2`,
      *             `MUSCL`, `Koren`, `QUICK`, `UMIST`, `CHARM`, `HCUS`, `HQUICK`, `Osher`, `Sweby`,
-     *             `ospre`, `smart`.
-     *             Upper and lower case are the same. Throws `std::invalid_argument` for other names.
+     *             `ospre`, `smart`. Upper and lower case are the same. Throws
+     *             `std::invalid_argument` for other names.
+     *
+     * The argument of the limiter is \f$r = (\phi_P - \phi_W) / (\phi_E - \phi_P)\f$ for flow from W to E, and
+     * the face value is \f$\phi_P + \frac{1}{2}\psi(r)(\phi_E - \phi_P)\f$. `CHARM`, `HCUS`, `HQUICK`, `Koren`
+     * and `smart` differ from MATLAB FVTool, which uses their formulas for \f$1/r\f$.
      */
     FluxLimiter fluxLimiter(const std::string &name = "SUPERBEE");
 

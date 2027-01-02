@@ -30,8 +30,8 @@ All `createMesh*` wrappers expose the mesh struct as `.MS` (type `MeshStructure`
 | `createFaceVariable(mesh, val)` | Staggered face scalar/vector (`Xvalue`, `Yvalue`, `Zvalue`) |
 | `createCellVector(mesh, x, y, z)` | Cell-centered 3-component vector |
 | `interiorValues(phi)` | Strips ghost layers, returning interior matrix |
-| `cellVolume(mesh)` / `domainInt(phi)` | Exact control-volume sizes & global domain integral $\int_\Omega \phi\,dV$ |
-| `harmonicMean(D)` | Flux-continuous face average (**always use for diffusion/permeability!**) |
+| `cellVolume(mesh)` / `domainInt(phi)` | Cell volumes and the integral $\int_\Omega \phi\,dV$ (exact volumes, except `eSpherical_3D`: midpoint formula) |
+| `harmonicMean(D)` | Flux-continuous face average, for diffusivity and permeability |
 | `arithmeticMean(phi)` / `geometricMean(phi)` / `linearMean(phi)` | Weighted arithmetic, geometric, and linear face averages |
 | `upwindMean(phi, u)` / `tvdMean(phi, u, limiter)` | Velocity-biased upwind and TVD face reconstructions |
 | `celleval(f, a, ...)` / `funceval(f, a, ...)` | Apply scalar C++ function cell-by-cell or face-by-face |
@@ -50,7 +50,7 @@ All `createMesh*` wrappers expose the mesh struct as `.MS` (type `MeshStructure`
 
 | Function | Math Discretized | Return Type |
 |---|---|---|
-| `diffusionTerm(Dface)` | $+\nabla\cdot(\mathcal{D}\nabla\phi)$ *(subtract in PDE!)* | `SpMat` |
+| `diffusionTerm(Dface)` | $+\nabla\cdot(\mathcal{D}\nabla\phi)$ *(subtract in PDE)* | `SpMat` |
 | `convectionTerm(uface)` | $+\nabla\cdot(\mathbf{u}\phi)$ (2nd-order central) | `SpMat` |
 | `convectionUpwindTerm(uface)` | $+\nabla\cdot(\mathbf{u}\phi)$ (1st-order upwind) | `SpMat` |
 | `convectionTvdTerm(uface, phi, limiter)` | Upwind matrix + explicit TVD deferred-correction RHS | `(SpMat, VectorXd)` |
@@ -62,7 +62,7 @@ All `createMesh*` wrappers expose the mesh struct as `.MS` (type `MeshStructure`
 | `divergenceTerm(F)` | Explicit divergence $\nabla\cdot\mathbf{F}$ | `VectorXd` |
 | `RhieChow(U, V, U_aP, V_aP, P, dPdx, dPdy)` | Checkerboard-free collocated face velocity (2D Cartesian) | `FaceVariable` |
 
-**Supported TVD flux limiters (`fluxLimiter(name)`):** `"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, `"VanAlbada1"`, `"VanAlbada2"`, `"MUSCL"`, `"Koren"`, `"QUICK"`, `"UMIST"`, `"CHARM"`, `"HCUS"`, `"HQUICK"`, `"Osher"`, `"Sweby"`, `"ospre"`, `"smart"`.
+**Flux limiters (`fluxLimiter(name)`):** `"SUPERBEE"`, `"MinMod"`, `"VanLeer"`, `"VanAlbada1"`, `"VanAlbada2"`, `"MUSCL"`, `"Koren"`, `"QUICK"`, `"UMIST"`, `"CHARM"`, `"HCUS"`, `"HQUICK"`, `"Osher"`, `"Sweby"`, `"ospre"`, `"smart"`. The formulas are in [Chapter 5](../theory/05_convection_diffusion_and_tvd.md).
 
 ## 5. Solvers, Block Systems & Output (`src/solvers/`, `src/visualization/`)
 

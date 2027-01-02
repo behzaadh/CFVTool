@@ -201,11 +201,12 @@ To build the educational website locally:
 
 ```bash
 pip install -r docs/requirements.txt
-python docs/scripts/generate_figures.py
 sphinx-build -b html docs docs/_build/html
 ```
 
 Then open `docs/_build/html/index.html` in your browser.
+
+The figures are part of the repository. [`docs/scripts/generate_figures.py`](docs/scripts/generate_figures.py) draws them again with results of CFVTool. It needs the [Python module](interfaces/README.md#python), the built examples and `pip install numpy scipy matplotlib`.
 
 The source reference pages in [docs](docs/mainpage.md) also build with [Doxygen](https://www.doxygen.nl/):
 

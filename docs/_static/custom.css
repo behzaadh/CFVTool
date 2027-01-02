@@ -36,7 +36,7 @@ figure figcaption {
 }
 
 /* Make equation blocks breathe nicely */
-.math.notranslate {
+div.math.notranslate {
     overflow-x: auto;
     padding: 0.25rem 0;
 }

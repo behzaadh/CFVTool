@@ -9,14 +9,14 @@ The educational structure, theoretical derivations, and verification benchmarks 
 2. **Patankar, S. V. (1980).** *Numerical Heat Transfer and Fluid Flow*. Hemisphere Publishing / Taylor & Francis.
    - Classic formulation of harmonic diffusivity averaging, source-term linearization ($S_P \le 0$), and the SIMPLE algorithm.
 3. **Moukalled, F., Mangani, L., & Darwish, M. (2016).** *The Finite Volume Method in Computational Fluid Dynamics: An Advanced Introduction with OpenFOAM and Matlab*. Springer.
-   - Detailed treatment of collocated grids, Rhie–Chow interpolation, and modern algebraic FVM assembly.
+   - Second textbook of this guide, for more depth: interface diffusivity (Section 8.4), linear solvers (Chapter 10), convection schemes and deferred correction (Chapter 11), high-resolution schemes, the convection boundedness criterion and TVD (Chapter 12), transient schemes (Chapter 13), and Rhie–Chow interpolation with SIMPLE on collocated grids (Chapter 15).
 4. **Crank, J. (1975).** *The Mathematics of Diffusion* (2nd ed.). Oxford University Press.
    - Analytical series and `erf` solutions used to verify CFVTool's 1D Cartesian and spherical transient diffusion examples.
 
 ## Benchmark Papers
 
 5. **Ghia, U., Ghia, K. N., & Shin, C. T. (1982).** High-Re solutions for incompressible flow using the Navier–Stokes equations and a multigrid method. *Journal of Computational Physics*, 48(3), 387–411.
-   - Centerline velocity validation dataset used in `Examples/lid_driven_cavity.cpp`.
+   - Numerical reference solution for the centerline velocities in `Examples/lid_driven_cavity.cpp`.
 6. **Rhie, C. M., & Chow, W. L. (1983).** Numerical study of the turbulent flow past an airfoil with trailing edge separation. *AIAA Journal*, 21(11), 1525–1532.
    - Foundation of `CFVTool::RhieChow`.
 7. **Sweby, P. K. (1984).** High resolution schemes using flux limiters for hyperbolic conservation laws. *SIAM Journal on Numerical Analysis*, 21(5), 995–1011.

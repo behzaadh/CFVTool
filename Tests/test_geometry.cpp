@@ -393,12 +393,84 @@ TEST(FluxLimiterName, OspreAndSmartFollowTheirFormulas)
 
     const auto smart = fluxLimiter("smart");
     EXPECT_DOUBLE_EQ(smart(-1.0), 0.0);
-    EXPECT_DOUBLE_EQ(smart(0.1), 0.2);  // 2 r
-    EXPECT_DOUBLE_EQ(smart(1.0), 1.0);  // 0.25 + 0.75 r
-    EXPECT_DOUBLE_EQ(smart(10.0), 4.0); // upper bound
+    EXPECT_DOUBLE_EQ(smart(0.1), 0.4);  // 4 r
+    EXPECT_DOUBLE_EQ(smart(1.0), 1.0);  // 0.75 + 0.25 r
+    EXPECT_DOUBLE_EQ(smart(10.0), 2.0); // upper bound
 }
 
-// HCUS and HQUICK have a denominator that is zero at r = -2 and r = -3.
+const char *const limiterNames[] = {"SUPERBEE", "MinMod", "VanLeer", "VanAlbada1", "VanAlbada2", "MUSCL", "Koren", "QUICK",
+                                    "UMIST", "CHARM", "HCUS", "HQUICK", "Osher", "Sweby", "ospre", "smart"};
+
+// With psi = 2 the face has the value of the downstream cell, so a larger value overshoots.
+TEST(FluxLimiter, FaceValuesStayBetweenTheCells)
+{
+    for (const char *name : limiterNames)
+    {
+        SCOPED_TRACE(name);
+        const auto psi = fluxLimiter(name);
+        EXPECT_DOUBLE_EQ(psi(1.0), 1.0);
+        for (double r = 0.0; r < 100.0; r += 0.01)
+        {
+            ASSERT_GE(psi(r), 0.0) << "r = " << r;
+            ASSERT_LE(psi(r), 2.0) << "r = " << r;
+        }
+    }
+}
+
+TEST(FluxLimiter, MovingStepDoesNotOvershoot)
+{
+    const int N = 50;
+    const auto m = createMesh1D(N, 1.0).MS;
+    auto BC = createBC(m);
+    BC.Left.Periodic = true;
+    BC.Right.Periodic = true;
+    const auto [Mbc, RHSbc] = boundaryCondition(BC);
+    const auto u = createFaceVariable(m, 1.0);
+    MatrixXd step = MatrixXd::Zero(N, 1);
+    step.col(0).segment(10, 15).setOnes();
+
+    for (const char *name : limiterNames)
+    {
+        SCOPED_TRACE(name);
+        auto phi = createCellVariable(m, step, &BC);
+        for (int n = 0; n < 60; ++n)
+        {
+            const auto [Mt, RHSt] = transientTerm(phi, 0.002);
+            for (int k = 0; k < 8; ++k)
+            {
+                const auto [Mconv, RHSconv] = convectionTvdTerm(u, phi, name);
+                phi = solvePDE(m, Mt + Mconv + Mbc, RHSt + RHSconv + RHSbc);
+            }
+        }
+        EXPECT_GT(interiorValues(phi).minCoeff(), -1e-4);
+        EXPECT_LT(interiorValues(phi).maxCoeff(), 1.0 + 1e-4);
+    }
+}
+
+// Error of the face values for the cell averages of sin(2 pi x), where the profile is monotone.
+TEST(FluxLimiter, KorenIsThirdOrderAccurate)
+{
+    const double k = 2.0 * std::acos(-1.0);
+    const auto error = [&](int N)
+    {
+        const double dx = 1.0 / N;
+        const auto m = createMesh1D(N, 1.0).MS;
+        MatrixXd average(N, 1);
+        for (int i = 0; i < N; ++i)
+            average(i, 0) = (std::cos(k * i * dx) - std::cos(k * (i + 1) * dx)) / (k * dx);
+        const auto face = tvdMean(createCellVariable(m, average), createFaceVariable(m, 1.0), "Koren");
+        double largest = 0.0;
+        for (int i = 2; i < N; ++i)
+        {
+            if (std::fabs(std::cos(k * i * dx)) > 0.6)
+                largest = std::max(largest, std::fabs(face.Xvalue(i, 0) - std::sin(k * i * dx)));
+        }
+        return largest;
+    };
+    EXPECT_NEAR(std::log2(error(40) / error(80)), 3.0, 0.1);
+}
+
+// The published formulas of HCUS and HQUICK have a denominator that is zero at r = -2 and r = -3.
 TEST(FluxLimiter, HcusAndHquickAreZeroForNegativeRatios)
 {
     for (const char *name : {"HCUS", "HQUICK"})

@@ -10,9 +10,9 @@ By the end of this page you will be able to:
 
 ## Prerequisites
 
-- **C++17 compiler** (GCC 13+, Clang, or Visual Studio 2022 / MSVC).
+- **C++17 compiler**. Visual Studio 2022 and MinGW (GCC 13 and 15) are tested on Windows.
 - **CMake 3.14+** (`cmake` on your `PATH`).
-- **Eigen 5.0.0** — already bundled inside `3rdParty/eigen-5.0.0.zip`!
+- **Eigen 5.0.0** — already bundled inside `3rdParty/eigen-5.0.0.zip`.
 - *(Optional)* **ParaView** for visualizing `.vtu` output files.
 
 ## Building CFVTool from Source
@@ -31,7 +31,7 @@ ctest --test-dir build -C Release
 ```
 
 :::{important}
-**Always build in Release mode!** Without compiler optimization (`-O3` / `--config Release`), Eigen's sparse matrix operations and linear solvers can be **20–25× slower**. Use Debug mode only when tracking down out-of-bounds array indices.
+**Always build in Release mode.** Without compiler optimization (`-O3` / `--config Release`), the linear solvers are many times slower. Use Debug mode only when tracking down out-of-bounds array indices.
 :::
 
 If you are offline (no internet to fetch GoogleTest), disable unit tests with:

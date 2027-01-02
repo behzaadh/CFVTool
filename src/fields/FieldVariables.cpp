@@ -231,6 +231,10 @@ namespace CFVTool
 
     FluxLimiter fluxLimiter(const std::string &name)
     {
+        // Here r is the upstream difference divided by the downstream difference, and psi multiplies the
+        // downstream difference. CHARM, HCUS, HQUICK, Koren and smart are usually published for 1 / r.
+        // They are converted with r * psi(1 / r); without that, their face values can overshoot and Koren
+        // is not third-order accurate. MATLAB FVTool uses the published formulas.
         static const std::pair<const char *, double (*)(double)> limiters[] = {
             {"SUPERBEE", [](double r)
              { return std::max(0.0, std::max(std::min(2.0 * r, 1.0), std::min(r, 2.0))); }},
@@ -245,7 +249,7 @@ namespace CFVTool
             {"MUSCL", [](double r)
              { return std::max(0.0, std::min(2.0 * r, std::min(0.5 * (1.0 + r), 2.0))); }},
             {"Koren", [](double r)
-             { return std::max(0.0, std::min(2.0 * r, std::min((1.0 + 2.0 * r) / 3.0, 2.0))); }},
+             { return std::max(0.0, std::min(2.0 * r, std::min((2.0 + r) / 3.0, 2.0))); }},
             {"QUICK", [](double r)
              { return std::max(0.0, std::min(2.0, std::min(2.0 * r, (3.0 + r) / 4.0))); }},
             {"UMIST", [](double r)
@@ -257,15 +261,15 @@ namespace CFVTool
             {"Sweby", [](double r)
              { return std::max(0.0, std::max(std::min(1.5 * r, 1.0), std::min(r, 1.5))); }},
             {"CHARM", [](double r)
-             { return (r > 0.0) ? r * (3.0 * r + 1.0) / ((r + 1.0) * (r + 1.0)) : 0.0; }},
+             { return (r > 0.0) ? r * (r + 3.0) / ((r + 1.0) * (r + 1.0)) : 0.0; }},
             {"HCUS", [](double r)
-             { return (r > 0.0) ? 3.0 * r / (r + 2.0) : 0.0; }},
+             { return (r > 0.0) ? 3.0 * r / (2.0 * r + 1.0) : 0.0; }},
             {"HQUICK", [](double r)
-             { return (r > 0.0) ? 4.0 * r / (r + 3.0) : 0.0; }},
+             { return (r > 0.0) ? 4.0 * r / (3.0 * r + 1.0) : 0.0; }},
             {"ospre", [](double r)
              { return 1.5 * r * (r + 1.0) / (r * (r + 1.0) + 1.0); }},
             {"smart", [](double r)
-             { return std::max(0.0, std::min(4.0, std::min(0.25 + 0.75 * r, 2.0 * r))); }}};
+             { return std::max(0.0, std::min(2.0, std::min(0.75 + 0.25 * r, 4.0 * r))); }}};
 
         // Upper and lower case are the same, as in MATLAB.
         const auto lower = [](std::string text)

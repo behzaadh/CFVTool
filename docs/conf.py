@@ -67,7 +67,8 @@ html_theme_options = {
     "navigation_with_keys": False,
     "extra_footer": (
         "<p>Educational Finite Volume Method (FVM) companion for <strong>CFVTool</strong> "
-        "(C++17, Python, MATLAB, Julia). Inspired by Versteeg &amp; Malalasekera (2nd ed.) "
+        "(C++17, Python, MATLAB, Julia). Based on Versteeg &amp; Malalasekera (2nd ed.), "
+        "Moukalled et al. (2016) "
         "and the FiniteVolumeTransportPhenomena toolbox family.</p>"
     ),
 }
