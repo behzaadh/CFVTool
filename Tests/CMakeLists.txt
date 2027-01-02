@@ -44,7 +44,7 @@ if(CFVTOOL_ENABLE_QT_GRAPHS)
     add_test(NAME TestQtGraphs
         COMMAND ${CMAKE_COMMAND} -E env
             "QT_QPA_PLATFORM=offscreen"
-            "PATH=${CFVTOOL_QT_BIN_DIR};$ENV{PATH}"
+            "PATH=${CFVTOOL_QT_BIN_DIR};${CFVTOOL_RUNTIME_DIRS};$ENV{PATH}"
             $<TARGET_FILE:TestQtGraphs>)
     set_tests_properties(TestQtGraphs PROPERTIES LABELS "unit")
     set_property(GLOBAL APPEND PROPERTY CFVTOOL_TEST_TARGETS TestQtGraphs)
@@ -61,3 +61,5 @@ if(_cfvtool_test_targets AND NOT TARGET run_tests)
         COMMENT "Building and running all Google Test (unit) tests"
         USES_TERMINAL)
 endif()
+
+cfvtool_set_test_path()

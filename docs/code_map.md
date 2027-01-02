@@ -35,6 +35,7 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `discretization/Discretization.cpp` | All `*Term` operators and flux limiters |
 | `discretization/RhieChow.cpp` | `RhieChow` face velocities |
 | `solvers/SolvePDE.cpp` | `solveLinearSystem`, `solvePDE`, `solveExplicitPDE` |
+| `solvers/MklSolvers.cpp` | PARDISO and FGMRES of Intel oneMKL; only with `CFVTOOL_ENABLE_MKL` |
 | `solvers/BlockSystem.cpp` | `blockMatrix`, `blockVector`, `splitCells`, `solveBlockPDE` |
 | `physics/TwoPhaseFlow.cpp` | Corey relative permeability, Brooks-Corey capillary pressure |
 | `physics/RandomField.cpp` | `field2d` random permeability |
@@ -43,6 +44,16 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `visualization/VtuWriter.cpp` | VTK XML streaming writer |
 
 `SteamTables` and `FluidProperties` are built only with `-DCFVTOOL_ENABLE_FLUID_PROPERTIES=ON`.
+
+## Other folders
+
+| Folder | Content |
+|--------|---------|
+| `interfaces/python` | Python module `cfvtool4py` (pybind11), with an example and tests |
+| `interfaces/matlab` | MATLAB package `cfvtool` (MEX), with an example and tests |
+| `profiling` | Times of the linear solvers in a complete simulation |
+
+The [README](../README.md#python-and-matlab-optional) explains how to build and use the interfaces.
 
 ## Data flow through `src/`
 

@@ -3,8 +3,8 @@
  * @brief Solution of \f$\mathbf{M}\boldsymbol{\phi}=\mathbf{b}\f$ and explicit Euler stepping.
  *
  * @details
- * Systems are solved with `SparseLU` or PARDISO, or iteratively with `BiCGSTAB`. Small singular
- * ones fall back to dense QR.
+ * Systems are solved with `SparseLU` or PARDISO, or iteratively with `BiCGSTAB` or FGMRES. Small
+ * singular ones fall back to dense QR.
  * Solution vector is mapped back to `CellVariable` layout (with ghosts).
  *
  * Chapter: @ref solvers_and_pipeline.
@@ -17,7 +17,7 @@
 #include <Eigen/IterativeLinearSolvers>
 #include <Eigen/SparseLU>
 #ifdef CFVTOOL_ENABLE_MKL
-#include <Eigen/PardisoSupport>
+#include "internal/MklSolvers.hpp"
 #endif
 #include <algorithm>
 #include <cmath>
@@ -63,17 +63,12 @@ namespace CFVTool
             return (A * x - b).norm() / (size > 0.0 ? size : 1.0);
         }
 
-        VectorXd solveDirect(const SpMat &A, const VectorXd &b)
+        VectorXd solveDirect(const SpMat &A, const VectorXd &b, SolverLibrary library)
         {
 #ifdef CFVTOOL_ENABLE_MKL
-            if (A.rows() >= 500)
+            if (library != SolverLibrary::Eigen && A.rows() >= 500)
             {
-                Eigen::PardisoLU<SpMat> solver(A);
-                VectorXd x;
-                if (solver.info() == Eigen::Success)
-                {
-                    x = solver.solve(b);
-                }
+                const VectorXd x = internal::solvePardiso(A, b);
                 // PARDISO replaces zero pivots, so a singular matrix shows only in the residual.
                 if (x.size() == 0 || !(relativeResidual(A, x, b) <= 1e-6))
                 {
@@ -82,6 +77,7 @@ namespace CFVTool
                 return x;
             }
 #endif
+            (void)library;
             Eigen::SparseLU<SpMat> solver;
             solver.compute(A);
             const bool factorized = solver.info() == Eigen::Success;
@@ -115,6 +111,20 @@ namespace CFVTool
         /** @brief Eigen runs the products of BiCGSTAB in parallel only for row-major matrices. */
         using RowMajorMatrix = Eigen::SparseMatrix<double, Eigen::RowMajor>;
 
+        /** @brief The solvers update their residual step by step, and rounding can make it too optimistic. */
+        void checkConvergence(const SpMat &A, const VectorXd &x, const VectorXd &b, const SolverOptions &options,
+                              Eigen::Index iterations)
+        {
+            const double residual = relativeResidual(A, x, b);
+            if (!(residual <= 10.0 * options.tolerance))
+            {
+                std::ostringstream message;
+                message << "solveLinearSystem: no convergence after " << iterations
+                        << " iterations (relative residual " << residual << "); use the direct solver";
+                throw std::runtime_error(message.str());
+            }
+        }
+
         template <typename Solver>
         VectorXd runIterations(Solver &solver, const SpMat &A, const VectorXd &b, const SolverOptions &options)
         {
@@ -127,21 +137,21 @@ namespace CFVTool
                 throw std::runtime_error("solveLinearSystem: the preconditioner failed; use the direct solver");
             }
             const VectorXd x = solver.solve(b);
-
-            // BiCGSTAB updates its residual step by step, and rounding can make it too optimistic.
-            const double residual = relativeResidual(A, x, b);
-            if (!(residual <= 10.0 * options.tolerance))
-            {
-                std::ostringstream message;
-                message << "solveLinearSystem: no convergence after " << solver.iterations()
-                        << " iterations (relative residual " << residual << "); use the direct solver";
-                throw std::runtime_error(message.str());
-            }
+            checkConvergence(A, x, b, options, solver.iterations());
             return x;
         }
 
         VectorXd solveIterative(const SpMat &A, const VectorXd &b, const SolverOptions &options)
         {
+#ifdef CFVTOOL_ENABLE_MKL
+            if (options.library == SolverLibrary::MKL)
+            {
+                int iterations = 0;
+                const VectorXd x = internal::solveFgmres(A, b, options, iterations);
+                checkConvergence(A, x, b, options, iterations);
+                return x;
+            }
+#endif
             if (options.preconditioner == Preconditioner::Diagonal)
             {
                 Eigen::BiCGSTAB<RowMajorMatrix> solver;
@@ -155,11 +165,46 @@ namespace CFVTool
 
     } // namespace
 
+    bool hasMKL()
+    {
+#ifdef CFVTOOL_ENABLE_MKL
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    bool hasOpenMP()
+    {
+#ifdef _OPENMP
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    void setSolverThreads(int threads)
+    {
+        if (threads < 1)
+        {
+            throw std::invalid_argument("setSolverThreads: at least one thread is needed");
+        }
+        Eigen::setNbThreads(threads);
+#ifdef CFVTOOL_ENABLE_MKL
+        internal::setMklThreads(threads);
+#endif
+    }
+
     VectorXd solveLinearSystem(const SpMat &M, const VectorXd &RHS, const SolverOptions &options)
     {
         if (M.rows() != M.cols() || M.rows() != RHS.size())
         {
             throw std::invalid_argument("solveLinearSystem: matrix and right-hand side sizes do not match");
+        }
+
+        if (options.library == SolverLibrary::MKL && !hasMKL())
+        {
+            throw std::invalid_argument("solveLinearSystem: built without MKL; configure with CFVTOOL_ENABLE_MKL=ON");
         }
 
         // Without scaling, the rank test in QR treats equations with tiny coefficients as zero.
@@ -170,7 +215,7 @@ namespace CFVTool
         A.makeCompressed();
         const VectorXd b = rowScale.cwiseProduct(RHS);
 
-        const VectorXd y = options.solver == LinearSolver::Direct ? solveDirect(A, b) : solveIterative(A, b, options);
+        const VectorXd y = options.solver == LinearSolver::Direct ? solveDirect(A, b, options.library) : solveIterative(A, b, options);
         if (!y.allFinite())
         {
             throw std::runtime_error("solveLinearSystem: the solution is not finite");

@@ -26,22 +26,29 @@ A failed solve throws `std::runtime_error`. Catch it in a Newton loop to retry w
 
 ```cpp
 SolverOptions options;
-options.solver = LinearSolver::Iterative;
+options.solver = LinearSolver::Iterative;            // default: Direct
+options.library = SolverLibrary::MKL;                // default: Automatic
 options.preconditioner = Preconditioner::Diagonal;   // default: ILUT
 options.tolerance = 1e-8;                            // default: 1e-10
 auto phi = solvePDE(mesh, M, b, options);
 ```
 
-| Solver | Method | Several threads |
-|--------|--------|-----------------|
-| `Direct` (default) | `Eigen::SparseLU` | no |
-| `Direct` with `CFVTOOL_ENABLE_MKL` | MKL PARDISO from 500 unknowns | yes |
-| `Iterative`, `ILUT` | BiCGSTAB with incomplete LU | no (only its matrix products with OpenMP) |
-| `Iterative`, `Diagonal` | BiCGSTAB with diagonal scaling | matrix products, with `CFVTOOL_ENABLE_OPENMP` |
+| `solver` | `library` | Method | Several threads |
+|----------|-----------|--------|-----------------|
+| `Direct` (default) | `Eigen` | `Eigen::SparseLU` | no |
+| `Direct` (default) | `MKL` | PARDISO (`SparseLU` below 500 unknowns) | yes |
+| `Iterative` | `Eigen` | BiCGSTAB | products with the matrix, with `CFVTOOL_ENABLE_OPENMP` |
+| `Iterative` | `MKL` | FGMRES | products with the matrix and the preconditioner |
+
+`MKL` needs a library built with `CFVTOOL_ENABLE_MKL`; `hasMKL()` tells whether it is. `Automatic` takes MKL for the direct solver if it is available, and Eigen for the iterative solver. FGMRES is not the default because it was slower than BiCGSTAB in our tests: a large part of its work, the orthogonalization, runs on one thread inside MKL. It is useful when BiCGSTAB does not converge.
+
+**FGMRES needs a smaller tolerance.** It makes the residual as small as possible, but on difficult systems the error of the solution stays much larger than the residual. In the acidizing simulation of the folder `profiling`, the pressure after 300 steps was wrong by 0.2 % with the default `tolerance = 1e-10`, while the error of BiCGSTAB was 10,000 times smaller. Set `options.tolerance = 1e-12` for FGMRES, and compare one time step with the direct solver.
+
+Both iterative solvers use the preconditioner `ILUT` (incomplete LU: few iterations, but the factorization runs on one thread) or `Diagonal` (many cheap iterations).
 
 Times in seconds for convection and diffusion with diffusivities between 0.03 and 30, on two 10-core Xeon E5-2687W v3 processors (10 threads for PARDISO and OpenMP):
 
-| Mesh | SparseLU | PARDISO | ILUT | Diagonal | Diagonal, OpenMP |
+| Mesh | SparseLU | PARDISO | BiCGSTAB, ILUT | BiCGSTAB, Diagonal | Same with OpenMP |
 |------|----------|---------|------|----------|------------------|
 | 2D 300², steady | 1.0 | 0.55 | 0.83 | 7.3 | 6.8 |
 | 3D 25³, steady | 3.7 | 0.31 | 0.11 | 0.10 | 0.15 |
@@ -51,16 +58,19 @@ Times in seconds for convection and diffusion with diffusivities between 0.03 an
 
 Advice:
 
-- **1D and 2D:** keep the direct solver.
+- **1D and 2D:** keep the direct solver. On large 2D meshes without MKL, try the iterative solver: with 500 x 125 cells it was 2.4 times faster than `SparseLU`.
+- **Difficult systems with `ILUT`:** try `dropTolerance = 1e-4` and `fillFactor = 10`. This took a third off the time of the acidizing simulation.
 - **3D:** use the iterative solver with `ILUT`. The time and memory of a direct solver grow much faster with the mesh.
 - **Small time steps in 3D:** try `Diagonal`. The time term makes the system easy, and the cheap iterations win.
 - **The iterative solver throws `std::runtime_error`** if it does not reach the tolerance. Closed domains without a time term and some coupled systems are difficult for it. Use the direct solver there.
 
 `Examples/solver_comparison.cpp` times the solvers on your computer, for example `solver_comparison 3 40`.
 
-Set the number of threads with the environment variable `OMP_NUM_THREADS` (and `MKL_NUM_THREADS` for PARDISO), or with `Eigen::setNbThreads`. More threads than physical cores do not help.
+Set the number of threads with `setSolverThreads(8)`, or with the environment variables `OMP_NUM_THREADS` (Eigen) and `MKL_NUM_THREADS` (MKL). More threads than physical cores do not help.
 
-MKL is a separate library: on Windows, the folder with `mkl_rt*.dll` must be on the `PATH` when the program runs.
+The folder [profiling](https://github.com/behzaadh/CFVTool/tree/main/profiling) measures a complete 2D simulation with every solver on 1 to 16 threads.
+
+MKL is a separate library. CMake finds it in the standard folder of the Intel installer, or with `-DMKLROOT=...`. On Windows, the folders with `mkl_rt*.dll` and `libiomp5md.dll` must be on the `PATH` when a program runs. CMake prints them during the configuration, and CTest adds them for the tests.
 
 For repeated transient steps with fixed mesh and coefficients, factorize once outside and reuse the solver (future optimization).
 

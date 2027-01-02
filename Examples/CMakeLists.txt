@@ -65,7 +65,7 @@ if(CFVTOOL_ENABLE_QT_GRAPHS)
         add_test(NAME ${name}
             COMMAND ${CMAKE_COMMAND} -E env
                 "QT_QPA_PLATFORM=offscreen"
-                "PATH=${CFVTOOL_QT_BIN_DIR};$ENV{PATH}"
+                "PATH=${CFVTOOL_QT_BIN_DIR};${CFVTOOL_RUNTIME_DIRS};$ENV{PATH}"
                 $<TARGET_FILE:${name}>)
         set_tests_properties(${name} PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
@@ -74,3 +74,5 @@ if(CFVTOOL_ENABLE_QT_GRAPHS)
     cfvtool_qt_example(qt_graphs_diffusion_1d qt_graphs_diffusion_1d.cpp)
     cfvtool_qt_example(qt_graphs_diffusion_2d qt_graphs_diffusion_2d.cpp)
 endif()
+
+cfvtool_set_test_path()

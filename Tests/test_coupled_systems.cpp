@@ -120,13 +120,25 @@ TEST(Solver, FailuresAreReported)
     EXPECT_THROW(splitCells(m, VectorXd::Ones(603)), std::invalid_argument);
 }
 
-/** Options for the iterative solver. */
-static SolverOptions iterative(Preconditioner preconditioner)
+/** All iterative solvers of this build. */
+static std::vector<std::pair<std::string, SolverOptions>> iterativeSolvers()
 {
-    SolverOptions options;
-    options.solver = LinearSolver::Iterative;
-    options.preconditioner = preconditioner;
-    return options;
+    std::vector<std::pair<std::string, SolverOptions>> result;
+    for (auto library : {SolverLibrary::Eigen, SolverLibrary::MKL})
+    {
+        for (auto preconditioner : {Preconditioner::ILUT, Preconditioner::Diagonal})
+        {
+            SolverOptions options;
+            options.solver = LinearSolver::Iterative;
+            options.library = library;
+            options.preconditioner = preconditioner;
+            if (library == SolverLibrary::Eigen || hasMKL())
+            {
+                result.emplace_back(std::string(library == SolverLibrary::MKL ? "MKL" : "Eigen") + (preconditioner == Preconditioner::ILUT ? " ILUT" : " diagonal"), options);
+            }
+        }
+    }
+    return result;
 }
 
 TEST(IterativeSolver, AgreesWithTheDirectSolverOnEveryGeometry)
@@ -140,10 +152,10 @@ TEST(IterativeSolver, AgreesWithTheDirectSolverOnEveryGeometry)
                         diffusionTerm(scrambledFaces(c.mesh, 0.5, 2.0)) + std::get<0>(bc);
         const VectorXd b = std::get<1>(bc) + constantSourceTerm(c.mesh, 1.0);
         const auto direct = solvePDE(c.mesh, M, b);
-        for (auto preconditioner : {Preconditioner::ILUT, Preconditioner::Diagonal})
+        for (const auto &[name, options] : iterativeSolvers())
         {
-            SCOPED_TRACE(c.name + (preconditioner == Preconditioner::ILUT ? " ILUT" : " diagonal"));
-            EXPECT_LT(maxError(flat(solvePDE(c.mesh, M, b, iterative(preconditioner))), flat(direct)), 1e-7);
+            SCOPED_TRACE(c.name + ", " + name);
+            EXPECT_LT(maxError(flat(solvePDE(c.mesh, M, b, options)), flat(direct)), 1e-7);
         }
     }
 }
@@ -163,9 +175,10 @@ TEST(IterativeSolver, AgreesWithTheDirectSolverOnALargeBlockSystem)
     EXPECT_GT(M.nonZeros(), 20000);
 
     const auto direct = solveBlockPDE(m, M, b);
-    for (auto preconditioner : {Preconditioner::ILUT, Preconditioner::Diagonal})
+    for (const auto &[name, options] : iterativeSolvers())
     {
-        const auto x = solveBlockPDE(m, M, b, iterative(preconditioner));
+        SCOPED_TRACE(name);
+        const auto x = solveBlockPDE(m, M, b, options);
         EXPECT_LT(maxError(flat(x[0]), flat(direct[0])), 1e-6);
         EXPECT_LT(maxError(flat(x[1]), flat(direct[1])), 1e-6);
     }
@@ -179,9 +192,9 @@ TEST(IterativeSolver, FailuresAreReported)
     const auto bc = boundaryCondition(BC);
     const SpMat M = std::get<0>(bc) - diffusionTerm(createFaceVariable(m, 1.0));
 
-    for (auto preconditioner : {Preconditioner::ILUT, Preconditioner::Diagonal})
+    for (auto [name, options] : iterativeSolvers())
     {
-        auto options = iterative(preconditioner);
+        SCOPED_TRACE(name);
         EXPECT_EQ(solveLinearSystem(M, VectorXd::Zero(M.rows()), options).cwiseAbs().maxCoeff(), 0.0);
 
         // Closed domain with a net source: there is no steady solution.
@@ -191,6 +204,41 @@ TEST(IterativeSolver, FailuresAreReported)
         options.maxIterations = 1;
         EXPECT_THROW(solveLinearSystem(M, std::get<1>(bc), options), std::runtime_error);
     }
+}
+
+TEST(SolverLibrary, EveryLibraryAndThreadCountGivesTheSameResult)
+{
+    const auto m = createMesh2D(60, 50, 1.0, 1.0).MS;
+    auto BC = createBC(m);
+    setDirichlet(BC.Left, 1.0);
+    const auto bc = boundaryCondition(BC);
+    const SpMat M = std::get<0>(bc) - diffusionTerm(scrambledFaces(m, 0.5, 2.0));
+    const VectorXd b = std::get<1>(bc) + constantSourceTerm(m, 1.0);
+
+    SolverOptions options;
+    options.library = SolverLibrary::Eigen;
+    const VectorXd reference = solveLinearSystem(M, b, options);
+    options.library = SolverLibrary::MKL;
+    if (!hasMKL())
+    {
+        EXPECT_THROW(solveLinearSystem(M, b, options), std::invalid_argument);
+    }
+    for (int threads : {1, 2, 4})
+    {
+        SCOPED_TRACE(threads);
+        setSolverThreads(threads);
+        if (hasMKL())
+        {
+            EXPECT_LT(maxError(solveLinearSystem(M, b, options), reference), 1e-10);
+        }
+        for (auto [name, iterative] : iterativeSolvers())
+        {
+            SCOPED_TRACE(name);
+            iterative.tolerance = 1e-12; // this matrix turns a residual of 1e-10 into an error of 1e-7
+            EXPECT_LT(maxError(solveLinearSystem(M, b, iterative), reference), 1e-7);
+        }
+    }
+    EXPECT_THROW(setSolverThreads(0), std::invalid_argument);
 }
 
 // ---------------------------------------------------------------------------

@@ -39,7 +39,7 @@ namespace CFVTool
      * orthogonal decomposition instead, which gives a least-squares solution.
      *
      * **Iterative:** `Eigen::BiCGSTAB`. Its matrix products use several threads if the library is
-     * built with `CFVTOOL_ENABLE_OPENMP`.
+     * built with `CFVTOOL_ENABLE_OPENMP`. With `SolverLibrary::MKL`, the multi-threaded FGMRES of MKL.
      */
     VectorXd solveLinearSystem(const SpMat &M, const VectorXd &RHS, const SolverOptions &options = {});
 

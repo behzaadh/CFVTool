@@ -35,12 +35,13 @@ ctest --test-dir build -C Release -L unit   # multi-config generators (MSVC)
 - C++17 compiler
 - Eigen 5.0.0 (bundled zip)
 - **Optional:** Qt 6.8+ with the **Graphs** module (`-DCFVTOOL_ENABLE_QT_GRAPHS=ON`); this option needs CMake 3.25+
-- **Optional:** Intel oneMKL for the multi-threaded direct solver, see [Faster linear solvers](#faster-linear-solvers-optional)
+- **Optional:** Intel oneMKL for multi-threaded solvers, see [Faster linear solvers](#faster-linear-solvers-optional)
+- **Optional:** [pybind11](https://github.com/pybind/pybind11) for the Python interface or MATLAB R2018a+ for the MATLAB interface, see [Python and MATLAB](#python-and-matlab-optional)
 - **Optional, no extra dependency:** steam tables and CO2, brine and nitrogen properties (`-DCFVTOOL_ENABLE_FLUID_PROPERTIES=ON`), see [Fluid properties](#fluid-properties-optional)
 
 ## Faster linear solvers (optional)
 
-Solving the linear system takes most of the time of an implicit simulation. The default solver is direct (LU). For large 3D meshes, choose the iterative solver; this needs no build option:
+Solving the linear system takes most of the time of an implicit simulation. The default solver is direct (LU). For large meshes, try the iterative solver; this needs no build option:
 
 ```cpp
 SolverOptions options;
@@ -52,10 +53,85 @@ Two CMake options use several processor cores:
 
 | Option | Effect | Requires |
 |--------|--------|----------|
-| `-DCFVTOOL_ENABLE_MKL=ON` | The direct solver is PARDISO, which is multi-threaded | [Intel oneMKL](https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html) |
+| `-DCFVTOOL_ENABLE_MKL=ON` | The direct solver is PARDISO, and the iterative solver FGMRES is available; both are multi-threaded | [Intel oneMKL](https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html) |
 | `-DCFVTOOL_ENABLE_OPENMP=ON` | The iterative solver multiplies matrices on several threads | Compiler with OpenMP |
 
-See [Solvers and End-to-End Pipeline](docs/solvers_and_pipeline.md#choosing-a-solver) for timings and advice.
+With both options off, every solver runs on one thread. `setSolverThreads(8)` sets the number of threads.
+
+### Performance
+
+Time for a complete acidizing simulation on a mesh of 500 x 125 cells:
+
+| Solver | Time |
+|--------|------|
+| Eigen SparseLU, direct (default) | 18.7 min |
+| Eigen BiCGSTAB, iterative, 1 thread | 7.8 min |
+| MKL PARDISO, direct, 1 thread | 11.2 min |
+| MKL PARDISO, direct, 8 threads | 5.0 min |
+
+The folder [profiling](profiling/README.md) has the figure, all solvers on 1 to 16 threads, their settings, and the programs to repeat the measurement on your computer.
+
+See [Solvers and End-to-End Pipeline](docs/solvers_and_pipeline.md#choosing-a-solver) for advice.
+
+## Python and MATLAB (optional)
+
+The library can be called from Python and from MATLAB. Functions have the same names as in C++, and fields support arithmetic such as `2 * phi + 1`.
+
+### Python
+
+```bash
+pip install numpy scipy pybind11
+cmake -B build -S . -DCFVTOOL_BUILD_PYTHON=ON -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+cmake --build build --config Release
+```
+
+Instead of installing pybind11, you can extract its source to `3rdParty/pybind11`. Then `pybind11_DIR` is not needed. If you have several versions of Python, choose one with `-DPython_EXECUTABLE=...`.
+
+Add `build/python` to `PYTHONPATH`:
+
+```python
+import cfvtool4py as cfv
+
+mesh = cfv.createMesh2D(50, 50, 1.0, 1.0)
+bc = cfv.createBC(mesh)
+bc.left.a, bc.left.b, bc.left.c = 0, 1, 1      # a dphi/dx + b phi = c
+bc.right.a, bc.right.b, bc.right.c = 0, 1, 0
+M_bc, rhs = cfv.boundaryCondition(bc)
+M = M_bc - cfv.diffusionTerm(cfv.createFaceVariable(mesh, 1.0))
+phi = cfv.solvePDE(mesh, M, rhs, cfv.SolverOptions(solver=cfv.LinearSolver.Iterative))
+print(phi.interior)                            # NumPy array of 50 x 50 values
+```
+
+Matrices are SciPy sparse matrices. `help(cfv.SolverOptions)` lists the options of the solver. A complete script is `interfaces/python/example.py`.
+
+### MATLAB
+
+```bash
+cmake -B build -S . -DCFVTOOL_BUILD_MATLAB=ON
+cmake --build build --config Release
+```
+
+If you have several versions of MATLAB, choose one with `-DMatlab_ROOT_DIR="C:/Program Files/MATLAB/R2026a"`.
+
+The functions are in the package `cfvtool`, so they can be used next to the original MATLAB toolbox:
+
+```matlab
+addpath build/matlab
+import cfvtool.*
+
+mesh = createMesh2D(50, 50, 1, 1);
+BC = createBC(mesh);
+BC.left.a(:) = 0;  BC.left.b(:) = 1;  BC.left.c(:) = 1;   % a*dphi/dx + b*phi = c
+BC.right.a(:) = 0; BC.right.b(:) = 1; BC.right.c(:) = 0;
+[Mbc, RHS] = boundaryCondition(BC);
+M = Mbc - diffusionTerm(createFaceVariable(mesh, 1));
+phi = solvePDE(mesh, M, RHS, 'solver', 'iterative');
+surf(interiorValues(phi))
+```
+
+`help cfvtool.solvePDE` lists the options of the solver. A complete script is `interfaces/matlab/example.m`. The fluid properties are available in Python (with `CFVTOOL_ENABLE_FLUID_PROPERTIES`), but not in MATLAB.
+
+With `CFVTOOL_ENABLE_MKL`, Python finds the DLLs of MKL by itself. MATLAB needs their folders on the `PATH` when it starts; CMake prints the folders.
 
 ## Qt Graphs visualization (optional)
 

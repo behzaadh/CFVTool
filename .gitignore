@@ -80,7 +80,7 @@ Testing/
 # Example/test VTK output
 output/
 *.vtu
-matlab/
+/matlab/
 
 # Dependencies
 /3rdParty/*

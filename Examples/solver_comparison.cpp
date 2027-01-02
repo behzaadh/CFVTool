@@ -1,7 +1,7 @@
 // Compares the direct and the iterative solver on one implicit step of convection and diffusion
 // with strongly varying diffusivity. Helps to choose SolverOptions and the number of threads.
 //
-// Usage: solver_comparison [dimensions] [cells per side] [time step] [direct]
+// Usage: solver_comparison [dimensions] [cells per side] [time step] [direct] [threads]
 // A time step of 0 solves the steady problem. "direct" set to 0 leaves out the direct solver,
 // which takes very long on large 3D meshes.
 #include <chrono>
@@ -21,6 +21,10 @@ int main(int argc, char **argv)
     const int n = argc > 2 ? std::atoi(argv[2]) : 15;
     const double dt = argc > 3 ? std::atof(argv[3]) : 0.0;
     const bool direct = argc > 4 ? std::atoi(argv[4]) != 0 : true;
+    if (argc > 5)
+    {
+        setSolverThreads(std::atoi(argv[5]));
+    }
 
     const MeshStructure mesh = dimensions == 2 ? createMesh2D(n, n, 1.0, 1.0).MS : createMesh3D(n, n, n, 1.0, 1.0, 1.0).MS;
     auto BC = createBC(mesh);
@@ -46,7 +50,7 @@ int main(int argc, char **argv)
         M += Mt;
         rhs += rhsT;
     }
-    std::cout << dimensions << "D, " << M.rows() << " unknowns, up to " << Eigen::nbThreads() << " Eigen thread(s)\n";
+    std::cout << dimensions << "D, " << M.rows() << " unknowns\n";
 
     VectorXd reference;
     const auto run = [&](const std::string &name, const SolverOptions &options)
@@ -59,7 +63,7 @@ int main(int argc, char **argv)
             reference = x;
         }
         const double difference = (x - reference).cwiseAbs().maxCoeff();
-        std::cout << std::left << std::setw(22) << name << std::right << std::fixed << std::setprecision(1)
+        std::cout << std::left << std::setw(28) << name << std::right << std::fixed << std::setprecision(1)
                   << std::setw(10) << time.count() << " ms   largest difference " << std::scientific << difference << "\n";
         if (!(difference < 1e-5))
         {
@@ -67,14 +71,23 @@ int main(int argc, char **argv)
         }
     };
 
-    SolverOptions options;
-    if (direct)
+    for (auto library : {SolverLibrary::Eigen, SolverLibrary::MKL})
     {
-        run("Direct", options);
+        if (library == SolverLibrary::MKL && !hasMKL())
+        {
+            break;
+        }
+        const std::string name = library == SolverLibrary::MKL ? "MKL " : "Eigen ";
+        SolverOptions options;
+        options.library = library;
+        if (direct)
+        {
+            run(name + "direct", options);
+        }
+        options.solver = LinearSolver::Iterative;
+        run(name + "iterative, ILUT", options);
+        options.preconditioner = Preconditioner::Diagonal;
+        run(name + "iterative, diagonal", options);
     }
-    options.solver = LinearSolver::Iterative;
-    run("Iterative, ILUT", options);
-    options.preconditioner = Preconditioner::Diagonal;
-    run("Iterative, diagonal", options);
     return 0;
 }

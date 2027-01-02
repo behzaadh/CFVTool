@@ -233,7 +233,7 @@ namespace CFVTool
         MatrixXd A;
         MatrixXd B;
         MatrixXd C;
-        bool Periodic;
+        bool Periodic = false;
     };
 
     /**
