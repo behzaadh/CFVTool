@@ -34,7 +34,7 @@ This page ties each file under `src/` to the finite-volume concepts in the book 
 | `fields/FieldVariables.cpp` | `createCellVariable`, `harmonicMean`, `cellBoundary*` |
 | `discretization/Discretization.cpp` | All `*Term` operators and flux limiters |
 | `discretization/RhieChow.cpp` | `RhieChow` face velocities |
-| `solvers/SolvePDE.cpp` | `solveLinearSystem`, `solvePDE`, `solveExplicitPDE` |
+| `solvers/SolvePDE.cpp` | `solveLinearSystem`, `solvePDE`, `PDESolver`, `solveExplicitPDE` |
 | `solvers/MklSolvers.cpp` | PARDISO and FGMRES of Intel oneMKL; only with `CFVTOOL_ENABLE_MKL` |
 | `solvers/BlockSystem.cpp` | `blockMatrix`, `blockVector`, `splitCells`, `solveBlockPDE` |
 | `physics/TwoPhaseFlow.cpp` | Corey relative permeability, Brooks-Corey capillary pressure |

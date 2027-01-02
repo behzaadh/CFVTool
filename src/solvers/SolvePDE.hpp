@@ -16,6 +16,9 @@
 #include "fields/FieldVariables.hpp"
 #include "solvers/SolverOptions.hpp"
 
+#include <memory>
+#include <vector>
+
 namespace CFVTool
 {
 
@@ -52,10 +55,50 @@ namespace CFVTool
      * @param options Direct (default) or iterative solver.
      * @return `CellVariable` with ghost cells included in `Value`.
      *
-     * Uses `solveLinearSystem`. For coupled equations use `solveBlockPDE`.
+     * Uses `solveLinearSystem`. For coupled equations use `solveBlockPDE`, and for many time steps with
+     * MKL use `PDESolver`.
      */
     CellVariable solvePDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS,
                           const SolverOptions &options = {});
+
+    /**
+     * @brief Solver to keep during a simulation, for matrices that change only in their values.
+     *
+     * @code
+     * PDESolver solver(options);
+     * for (...) // time steps
+     *     phi = solver.solvePDE(mesh, M, RHS);
+     * @endcode
+     *
+     * The results are those of the functions with the same names. The direct solver of MKL (PARDISO)
+     * first analyses the positions of the nonzero entries. `PDESolver` does this only once, and again
+     * if the positions change or the solution becomes less accurate. The other solvers gain nothing.
+     *
+     * Use one object for each equation. It holds the last factorization, so it needs memory until it
+     * is destroyed. Do not use the same object in two threads at the same time.
+     */
+    class PDESolver
+    {
+    public:
+        explicit PDESolver(const SolverOptions &options = {});
+        ~PDESolver();
+        PDESolver(PDESolver &&) noexcept;
+        PDESolver &operator=(PDESolver &&) noexcept;
+
+        /** @brief See the function `solveLinearSystem`. */
+        VectorXd solveLinearSystem(const SpMat &M, const VectorXd &RHS);
+        /** @brief See the function `solvePDE`. */
+        CellVariable solvePDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS);
+        /** @brief See the function `solveBlockPDE`. */
+        std::vector<CellVariable> solveBlockPDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS);
+
+        /** @brief How often PARDISO has analysed a matrix; 0 for the other solvers. */
+        int analysisCount() const;
+
+    private:
+        struct State;
+        std::unique_ptr<State> state_;
+    };
 
     /**
      * @brief Explicit Euler update \f$\boldsymbol{\phi}^{n+1} = \boldsymbol{\phi}^{n} + \Delta t\,\mathbf{RHS}\f$.

@@ -22,7 +22,7 @@ $$
 | Diffusion | `diffusionTerm` + `harmonicMean` |
 | Linear / constant source | `linearSourceTerm`, `constantSourceTerm` |
 | Boundaries | `boundaryCondition` |
-| Solve | `solvePDE`, `solveExplicitPDE` |
+| Solve | `solvePDE`, `PDESolver`, `solveExplicitPDE` |
 
 ---
 

@@ -72,12 +72,93 @@ namespace CFVTool
             mkl_set_num_threads(threads);
         }
 
-        VectorXd solvePardiso(const SpMat &A, const VectorXd &b)
+        struct PardisoSolver::Data
         {
-            Eigen::PardisoLU<SpMat> solver;
-            solver.pardisoParameterArray()[1] = 3; // parallel ordering; the default runs on one thread
-            solver.compute(A);
-            return solver.info() == Eigen::Success ? VectorXd(solver.solve(b)) : VectorXd();
+            Eigen::PardisoLU<SpMat> lu;
+            int analyses = 0;
+
+            // The kept analysis belongs to this structure and number of threads.
+            bool analyzed = false;
+            std::vector<int> columnStart, rows;
+            int threads = 0;
+            double largestError = 0.0; ///< a larger backward error asks for a new analysis
+
+            bool fits(const SpMat &A) const
+            {
+                return analyzed && threads == mkl_get_max_threads() &&
+                       columnStart.size() == static_cast<std::size_t>(A.outerSize() + 1) &&
+                       rows.size() == static_cast<std::size_t>(A.nonZeros()) &&
+                       std::equal(columnStart.begin(), columnStart.end(), A.outerIndexPtr()) &&
+                       std::equal(rows.begin(), rows.end(), A.innerIndexPtr());
+            }
+
+            void analyze(const SpMat &A)
+            {
+                ++analyses;
+                analyzed = false;
+                lu.analyzePattern(A);
+                if (lu.info() != Eigen::Success)
+                    return;
+                columnStart.assign(A.outerIndexPtr(), A.outerIndexPtr() + A.outerSize() + 1);
+                rows.assign(A.innerIndexPtr(), A.innerIndexPtr() + A.nonZeros());
+                threads = mkl_get_max_threads();
+                analyzed = true;
+            }
+
+            /** Empty if the factorization fails. */
+            VectorXd factorizeAndSolve(const SpMat &A, const VectorXd &b)
+            {
+                lu.factorize(A);
+                if (lu.info() != Eigen::Success)
+                    return VectorXd();
+                return lu.solve(b);
+            }
+        };
+
+        namespace
+        {
+
+            /** @brief Residual relative to the terms of the equations; about 1e-16 for a stable solver. */
+            double backwardError(const SpMat &A, const VectorXd &x, const VectorXd &b)
+            {
+                const double size = x.lpNorm<Eigen::Infinity>() + b.lpNorm<Eigen::Infinity>();
+                return (A * x - b).lpNorm<Eigen::Infinity>() / (size > 0.0 ? size : 1.0);
+            }
+
+        } // namespace
+
+        PardisoSolver::PardisoSolver() : data_(std::make_unique<Data>())
+        {
+            data_->lu.pardisoParameterArray()[1] = 3; // parallel ordering; the default runs on one thread
+        }
+
+        PardisoSolver::~PardisoSolver() = default;
+
+        int PardisoSolver::analysisCount() const
+        {
+            return data_->analyses;
+        }
+
+        VectorXd PardisoSolver::solve(const SpMat &A, const VectorXd &b)
+        {
+            Data &d = *data_;
+            if (d.fits(A))
+            {
+                // The analysis also chose the pivots, from the values of an earlier matrix. They may not
+                // suit this one. The comparison is written so that NaN also counts as a failure.
+                VectorXd x = d.factorizeAndSolve(A, b);
+                if (x.size() > 0 && backwardError(A, x, b) <= d.largestError)
+                    return x;
+            }
+            d.analyze(A);
+            if (!d.analyzed)
+                return VectorXd();
+            VectorXd x = d.factorizeAndSolve(A, b);
+            if (x.size() == 0)
+                d.analyzed = false;
+            else // a difficult matrix may not allow the usual accuracy
+                d.largestError = std::max(1e-13, 10.0 * backwardError(A, x, b));
+            return x;
         }
 
         VectorXd solveFgmres(const SpMat &A, const VectorXd &b, const SolverOptions &options, int &iterations)

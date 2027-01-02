@@ -407,6 +407,15 @@ namespace
 
         m.def("solveLinearSystem", &solveLinearSystem, "M"_a, "RHS"_a, "options"_a = SolverOptions(), NoGil(), "Solve M x = RHS.");
         m.def("solvePDE", &solvePDE, "mesh"_a, "M"_a, "RHS"_a, "options"_a = SolverOptions(), NoGil(), "Solve M phi = RHS and return phi as a cell field.");
+        py::class_<PDESolver>(m, "PDESolver",
+                              "Solver to keep during a simulation, one for each equation: solver = PDESolver(options), then\n"
+                              "phi = solver.solvePDE(mesh, M, RHS) in every time step. With MKL, the direct solver then analyses\n"
+                              "the positions of the nonzero entries only once. Do not use one solver in two threads at the same time.")
+            .def(py::init<const SolverOptions &>(), "options"_a = SolverOptions())
+            .def("solveLinearSystem", &PDESolver::solveLinearSystem, "M"_a, "RHS"_a, NoGil(), "Solve M x = RHS.")
+            .def("solvePDE", &PDESolver::solvePDE, "mesh"_a, "M"_a, "RHS"_a, NoGil(), "Solve M phi = RHS and return phi as a cell field.")
+            .def("solveBlockPDE", &PDESolver::solveBlockPDE, "mesh"_a, "M"_a, "RHS"_a, NoGil(), "Solve coupled equations; returns one cell field per unknown.")
+            .def_property_readonly("analysisCount", &PDESolver::analysisCount, "How often PARDISO has analysed a matrix; 0 for the other solvers.");
         m.def("solveExplicitPDE", py::overload_cast<const CellVariable &, double, const VectorXd &, const BoundaryCondition &>(&solveExplicitPDE),
               "phi_old"_a, "dt"_a, "RHS"_a, "BC"_a, "Explicit step: phi_old + dt * RHS, or phi_old + dt * RHS / alfa.");
         m.def("solveExplicitPDE", py::overload_cast<const CellVariable &, double, const VectorXd &, const BoundaryCondition &, const CellVariable &>(&solveExplicitPDE),

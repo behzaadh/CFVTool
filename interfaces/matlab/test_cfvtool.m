@@ -81,6 +81,22 @@ end
 fails(@() solvePDE(mesh, M, RHS, 'solver', 'unknown'))
 fails(@() solvePDE(mesh, M, RHS, 'solver'))
 
+% solver that is kept between time steps
+solver = PDESolver;
+for factor = [1 2 5]
+    p = solver.solvePDE(mesh, factor*M, RHS);
+    near(factor*p.value, phi.value, 1e-9)
+end
+near(solver.solveLinearSystem(M, RHS), phi.value(:), 1e-9)
+assert(solver.analysisCount == hasMKL)
+iterative = PDESolver('solver', 'iterative');
+near(getfield(iterative.solvePDE(mesh, M, RHS), 'value'), phi.value, 1e-7)
+clear iterative
+assert(solver.analysisCount == hasMKL)
+delete(solver)
+assert(~isvalid(solver))
+fails(@() PDESolver('solver', 'unknown'))
+
 % coupled equations
 [p, s] = splitCells(mesh, [M, 0*M; 0*M, M]\[RHS; 2*RHS]);
 near(2*p.value, s.value, 1e-9)

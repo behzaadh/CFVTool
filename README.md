@@ -118,7 +118,7 @@ Most of the time of a large simulation goes into the linear systems, so the choi
 
 ![Time of the whole simulation and speed-up for each solver on 1 to 16 threads](profiling/solver_performance.png)
 
-- **With Intel oneMKL**, the direct solver PARDISO on 8 threads takes 5.0 minutes instead of 18.7 with the default solver.
+- **With Intel oneMKL**, the direct solver PARDISO on 8 threads takes 2.3 minutes instead of 18.7 with the default solver.
 - **Without extra libraries**, the iterative solver BiCGSTAB takes 7.8 minutes on one thread.
 
 You choose the solver in the program:
@@ -128,6 +128,13 @@ setSolverThreads(8);
 SolverOptions options;
 options.solver = LinearSolver::Iterative; // the default is Direct
 phi = solvePDE(mesh, M, RHS, options);
+```
+
+With MKL, keep the solver during the time steps, as in this measurement. It then analyses the structure of the matrix only once, which halves the time:
+
+```cpp
+PDESolver solver; // before the time loop, one for each equation
+phi = solver.solvePDE(mesh, M, RHS); // in every time step
 ```
 
 The [profiling](profiling/README.md) folder has all results, the settings and the programs to repeat the measurement. [Choosing a solver](docs/solvers_and_pipeline.md#choosing-a-solver) gives advice for other problems, such as 3D meshes.

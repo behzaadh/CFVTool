@@ -143,6 +143,18 @@ class TestPython(unittest.TestCase):
             with self.assertRaises(ValueError):
                 poisson(mesh, library=cfv.SolverLibrary.MKL)
 
+    def test_kept_solver(self):
+        mesh = cfv.createMesh2D(40, 30, 1.0, 1.0)
+        phi, M, rhs = poisson(mesh)
+        solver = cfv.PDESolver()
+        for factor in (1.0, 2.0, 5.0):
+            np.testing.assert_allclose(solver.solvePDE(mesh, factor * M, rhs).value, phi.value / factor, atol=1e-9)
+        self.assertEqual(solver.analysisCount, 1 if cfv.hasMKL() else 0)
+        np.testing.assert_allclose(solver.solveLinearSystem(M, rhs), phi.value.ravel(order="F"), atol=1e-9)
+        iterative = cfv.PDESolver(cfv.SolverOptions(solver=cfv.LinearSolver.Iterative))
+        np.testing.assert_allclose(iterative.solvePDE(mesh, M, rhs).value, phi.value, atol=1e-7)
+        self.assertEqual(iterative.analysisCount, 0)
+
     def test_coupled_equations(self):
         mesh = MESHES["2D"]
         phi, M, rhs = poisson(mesh)

@@ -242,6 +242,119 @@ TEST(SolverLibrary, EveryLibraryAndThreadCountGivesTheSameResult)
 }
 
 // ---------------------------------------------------------------------------
+// Solver that is kept between time steps
+
+/** Solves with the kept solver and with a new one of Eigen. */
+static void expectSameSolution(PDESolver &solver, const SpMat &M, const VectorXd &b)
+{
+    SolverOptions options;
+    options.library = SolverLibrary::Eigen;
+    EXPECT_LT(maxError(solver.solveLinearSystem(M, b), solveLinearSystem(M, b, options)), 1e-9);
+}
+
+TEST(KeptSolver, AnalysesAgainOnlyIfTheStructureOrTheThreadsChange)
+{
+    const auto m = createMesh2D(40, 30, 1.0, 1.0).MS;
+    auto BC = createBC(m);
+    setDirichlet(BC.Left, 1.0);
+    const auto bc = boundaryCondition(BC);
+    const SpMat Mbc = std::get<0>(bc);
+    const VectorXd b = std::get<1>(bc) + constantSourceTerm(m, 1.0);
+    const auto analyses = [](int count)
+    { return hasMKL() ? count : 0; };
+
+    setSolverThreads(1);
+    PDESolver solver;
+    EXPECT_EQ(solver.analysisCount(), 0);
+    for (double largest : {2.0, 50.0, 1e4})
+    {
+        expectSameSolution(solver, Mbc - diffusionTerm(scrambledFaces(m, 0.5, largest)), b);
+    }
+    EXPECT_EQ(solver.analysisCount(), analyses(1));
+
+    // Without diffusion in y, the matrix has fewer entries.
+    FaceVariable D = scrambledFaces(m, 0.5, 2.0);
+    D.Yvalue.setZero();
+    const SpMat onlyX = Mbc - diffusionTerm(D);
+    expectSameSolution(solver, onlyX, b);
+    expectSameSolution(solver, 3.0 * onlyX, b);
+    EXPECT_EQ(solver.analysisCount(), analyses(2));
+
+    setSolverThreads(2);
+    expectSameSolution(solver, onlyX, b);
+    EXPECT_EQ(solver.analysisCount(), analyses(3));
+}
+
+TEST(KeptSolver, AnalysesAgainIfTheOldPivotsAreNotAccurate)
+{
+    // Pairs of equations. The large entries move from the diagonal to the other places.
+    const int n = 600;
+    const auto pairs = [&](double diagonal, double other)
+    {
+        std::vector<Eigen::Triplet<double>> entries;
+        for (int i = 0; i < n; ++i)
+        {
+            entries.emplace_back(i, i, diagonal);
+            entries.emplace_back(i, i % 2 == 0 ? i + 1 : i - 1, other);
+            entries.emplace_back(i, (i + 7) % n, 0.1);
+        }
+        SpMat M(n, n);
+        M.setFromTriplets(entries.begin(), entries.end());
+        return M;
+    };
+    const VectorXd b = VectorXd::LinSpaced(n, 1.0, 2.0);
+    PDESolver solver;
+    for (double small : {1e-3, 1e-9, 1e-15})
+    {
+        SCOPED_TRACE(small);
+        expectSameSolution(solver, pairs(1.0, small), b);
+        expectSameSolution(solver, pairs(small, 1.0), b);
+    }
+    if (hasMKL())
+    {
+        EXPECT_GT(solver.analysisCount(), 1); // the structure is always the same
+    }
+}
+
+TEST(KeptSolver, WorksAfterAFailureAndForEveryMethod)
+{
+    const auto m = createMesh2D(30, 25, 1.0, 1.0).MS;
+    auto BC = createBC(m);
+    const SpMat closed = std::get<0>(boundaryCondition(BC)) - diffusionTerm(createFaceVariable(m, 1.0));
+    setDirichlet(BC.Left, 1.0);
+    const auto bc = boundaryCondition(BC);
+    const SpMat M = std::get<0>(bc) - diffusionTerm(createFaceVariable(m, 1.0));
+    const VectorXd b = std::get<1>(bc) + constantSourceTerm(m, 1.0);
+
+    auto solvers = iterativeSolvers();
+    solvers.emplace_back("direct", SolverOptions{});
+    for (const auto &[name, options] : solvers)
+    {
+        SCOPED_TRACE(name);
+        PDESolver solver(options);
+        const VectorXd x = flat(solvePDE(m, M, b, options));
+        EXPECT_LT(maxError(flat(solver.solvePDE(m, M, b)), x), 1e-9);
+        if (options.solver == LinearSolver::Iterative || hasMKL()) // SparseLU can miss a singular matrix
+        {
+            EXPECT_THROW(solver.solvePDE(m, closed, constantSourceTerm(m, 1.0)), std::runtime_error);
+        }
+        EXPECT_THROW(solver.solvePDE(m, std::nan("") * M, b), std::runtime_error);
+        EXPECT_LT(maxError(flat(solver.solvePDE(m, M, b)), x), 1e-9);
+
+        PDESolver moved = std::move(solver);
+        const auto both = moved.solveBlockPDE(m, blockMatrix({{M, SpMat()}, {SpMat(), M}}), blockVector({b, 2.0 * b}));
+        ASSERT_EQ(both.size(), 2u);
+        EXPECT_LT(maxError(flat(both[1]), 2.0 * x), 1e-6);
+    }
+    if (!hasMKL())
+    {
+        SolverOptions options;
+        options.library = SolverLibrary::MKL;
+        EXPECT_THROW(PDESolver{options}, std::invalid_argument);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Rhie-Chow interpolation
 // ---------------------------------------------------------------------------
 namespace

@@ -124,6 +124,9 @@ int main()
     BCc.Left.B.setConstant(u0);
     BCc.Left.C.setConstant(u0 * cInlet);
 
+    // With MKL, each solver keeps the analysis of its matrix, which changes only in its values.
+    PDESolver pressureSolver, acidSolver;
+
     double initialDrop = 0.0, time = 0.0;
     bool breakthrough = false;
     const int maxSteps = 20000;
@@ -135,7 +138,7 @@ int main()
         BCp.Left.A = -permeability.Xvalue.row(0).transpose();
         const auto bcp = boundaryCondition(BCp);
         const SpMat Mp = std::get<0>(bcp) - diffusionTerm(permeability);
-        p = solvePDE(mesh, Mp, std::get<1>(bcp) - constantSourceTerm(c * rate * alpha / rhoSolid));
+        p = pressureSolver.solvePDE(mesh, Mp, std::get<1>(bcp) - constantSourceTerm(c * rate * alpha / rhoSolid));
         if (step == 1)
             initialDrop = pressureDrop(p);
 
@@ -151,7 +154,7 @@ int main()
         const auto trans = transientTerm(c, dt, eps);
         const SpMat Mc = std::get<0>(trans) + std::get<0>(bcc) + convectionUpwindTerm(u) -
                          diffusionTerm(dispersion) + linearSourceTerm(rate);
-        c = solvePDE(mesh, Mc, std::get<1>(trans) + std::get<1>(bcc));
+        c = acidSolver.solvePDE(mesh, Mc, std::get<1>(trans) + std::get<1>(bcc));
         c = celleval([](double value)
                      { return value > 1.0 ? cInlet : value; }, c);
 

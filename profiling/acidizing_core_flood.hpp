@@ -126,10 +126,11 @@ inline int simulate(const std::string &name, const SolverOptions &options, int t
 {
     const auto start = std::chrono::steady_clock::now();
     double solverSeconds = 0.0;
-    const auto solve = [&](const MeshStructure &mesh, const SpMat &M, const VectorXd &rhs)
+    PDESolver pressureSolver(options), acidSolver(options); // they keep the analysis of PARDISO
+    const auto solve = [&](PDESolver &solver, const MeshStructure &mesh, const SpMat &M, const VectorXd &rhs)
     {
         const auto solverStart = std::chrono::steady_clock::now();
-        CellVariable result = solvePDE(mesh, M, rhs, options);
+        CellVariable result = solver.solvePDE(mesh, M, rhs);
         solverSeconds += secondsSince(solverStart);
         return result;
     };
@@ -167,7 +168,7 @@ inline int simulate(const std::string &name, const SolverOptions &options, int t
         BCp.Left.A = -permeability.Xvalue.row(0).transpose();
         const auto bcp = boundaryCondition(BCp);
         const SpMat Mp = std::get<0>(bcp) - diffusionTerm(permeability);
-        p = solve(mesh, Mp, std::get<1>(bcp) - constantSourceTerm(c * rate * alpha / rhoSolid));
+        p = solve(pressureSolver, mesh, Mp, std::get<1>(bcp) - constantSourceTerm(c * rate * alpha / rhoSolid));
         if (step == 1)
             initialDrop = pressureDrop(p);
 
@@ -183,7 +184,7 @@ inline int simulate(const std::string &name, const SolverOptions &options, int t
         const auto trans = transientTerm(c, dt, eps);
         const SpMat Mc = std::get<0>(trans) + std::get<0>(bcc) + convectionUpwindTerm(u) -
                          diffusionTerm(dispersion) + linearSourceTerm(rate);
-        c = solve(mesh, Mc, std::get<1>(trans) + std::get<1>(bcc));
+        c = solve(acidSolver, mesh, Mc, std::get<1>(trans) + std::get<1>(bcc));
         c = celleval([](double value)
                      { return value > 1.0 ? cInlet : value; }, c);
 
@@ -215,6 +216,11 @@ inline int simulate(const std::string &name, const SolverOptions &options, int t
               << " s in the linear solver\n"
               << (breakthrough ? "pore volumes to breakthrough: " : "stopped before breakthrough, pore volumes: ")
               << poreVolumes << '\n';
+    if (pressureSolver.analysisCount() > 0)
+    {
+        std::cout << "analyses by PARDISO: " << pressureSolver.analysisCount() << " for the pressure, "
+                  << acidSolver.analysisCount() << " for the acid\n";
+    }
     std::cout.precision(10);
     std::cout << "RESULT," << name << ',' << threads << ',' << steps << ',' << total << ',' << solverSeconds << ','
               << poreVolumes << ',' << interiorValues(eps).mean() << std::endl;

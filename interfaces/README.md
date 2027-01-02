@@ -62,6 +62,18 @@ surf(interiorValues(phi))
 
 ## With Intel oneMKL
 
+In a simulation with many time steps, create a solver before the time loop, one for each equation. The direct solver then analyses the structure of the matrix only once:
+
+```python
+solver = cfv.PDESolver()
+phi = solver.solvePDE(mesh, M, rhs)   # in every time step
+```
+
+```matlab
+solver = PDESolver;
+phi = solver.solvePDE(mesh, M, RHS);  % in every time step
+```
+
 With `CFVTOOL_ENABLE_MKL`, Python finds the DLLs of MKL by itself. MATLAB needs their folders on the `PATH` when it starts; CMake prints the folders.
 
 Tested on Windows with Python 3.10 and MATLAB R2026a.

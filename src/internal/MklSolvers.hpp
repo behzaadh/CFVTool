@@ -9,13 +9,38 @@
 #include "cfvtool.h"
 #include "solvers/SolverOptions.hpp"
 
+#include <memory>
+
 namespace CFVTool
 {
     namespace internal
     {
 
-        /** @brief PARDISO. The result is empty if the factorization fails; the caller checks the residual. */
-        VectorXd solvePardiso(const SpMat &A, const VectorXd &b);
+        /**
+         * @brief PARDISO. Keeps its analysis (ordering and symbolic factorization) for the next matrix.
+         *
+         * The analysis is repeated if the positions of the entries or the number of threads change, or
+         * if the kept one gives a less accurate solution.
+         */
+        class PardisoSolver
+        {
+        public:
+            PardisoSolver();
+            ~PardisoSolver();
+
+            /**
+             * @brief Solve A x = b. The result is empty if the factorization fails; the caller checks the residual.
+             * @param A Compressed matrix, scaled to a largest entry of 1.
+             */
+            VectorXd solve(const SpMat &A, const VectorXd &b);
+
+            /** @brief Number of analyses so far. */
+            int analysisCount() const;
+
+        private:
+            struct Data;
+            std::unique_ptr<Data> data_;
+        };
 
         /**
          * @brief FGMRES with an incomplete LU or a diagonal preconditioner.

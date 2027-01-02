@@ -4,9 +4,9 @@ These programs run the same simulation with every linear solver of CFVTool and o
 
 ![Time of the whole simulation and speed-up for each solver](solver_performance.png)
 
-- **With Intel oneMKL:** use the direct solver PARDISO with several threads. On 8 threads it needs 5.0 minutes, 3.8 times less than the default solver SparseLU.
-- **Without MKL:** use the iterative solver BiCGSTAB. It needs no extra library and is 2.4 times faster than SparseLU on one thread. On one thread it even beats PARDISO.
-- **More threads help only PARDISO**, and only up to 8 threads here. The iterative solvers gain almost nothing, and BiCGSTAB becomes slower on 16 threads.
+- **With Intel oneMKL:** use the direct solver PARDISO with several threads. On 8 threads it needs 2.3 minutes, 8 times less than the default solver SparseLU. Even on one thread it is the fastest solver here. Keep the solver between the time steps with `PDESolver`, as these programs do; without it, PARDISO needs twice as long.
+- **Without MKL:** use the iterative solver BiCGSTAB. It needs no extra library and is 2.4 times faster than SparseLU on one thread.
+- **More threads help only PARDISO**, and 16 threads are only slightly faster than 8. The iterative solvers gain almost nothing, and BiCGSTAB becomes slower on 16 threads.
 
 ## Results
 
@@ -14,20 +14,27 @@ Time for the whole simulation in minutes:
 
 | Program | Solver | 1 thread | 2 | 4 | 8 | 16 |
 |---------|--------|------|------|------|------|------|
-| `mkl_direct` | MKL PARDISO (direct) | 11.2 | 7.7 | 6.0 | **5.0** | 5.0 |
+| `mkl_direct` | MKL PARDISO (direct) | 5.3 | 3.6 | 2.8 | 2.3 | **2.1** |
 | `eigen_iterative_ilut` | Eigen BiCGSTAB (iterative) | 7.8 | 7.9 | 7.8 | **7.7** | 9.7 |
 | `mkl_iterative_ilut` | MKL FGMRES (iterative) | 12.7 | 13.4 | 12.5 | **12.3** | 12.6 |
 | `eigen_direct` | Eigen SparseLU (direct) | **18.7** | – | – | – | – |
 
 [results.csv](results.csv) has the exact numbers. Each case was run once, so differences of a few percent mean nothing.
 
+What `PDESolver` changes for PARDISO:
+
+| | 1 thread | 2 | 4 | 8 | 16 |
+|---|------|------|------|------|------|
+| `solvePDE(mesh, M, b)`: new analysis in every solve | 11.2 | 7.7 | 6.0 | 5.0 | 5.0 |
+| `PDESolver`: one analysis for each of the two equations | 5.3 | 3.6 | 2.8 | 2.3 | 2.1 |
+
 All solvers need 835 time steps until the acid breaks through, and the final mean porosity agrees to six digits.
 
 Why the speed-up is limited:
 
-- **PARDISO:** a 2D matrix of this size is small for a parallel direct solver. Every solve also repeats the ordering of the matrix, which scales poorly.
+- **PARDISO:** a 2D matrix of this size is small for a parallel direct solver.
 - **Iterative solvers:** computing the incomplete LU runs on one thread, and using it in every iteration hardly gets faster with more threads. In FGMRES, the orthogonalization inside MKL also runs on one thread.
-- **The rest of the program** takes about 45 seconds on one thread: building the matrices and updating the rock properties.
+- **The rest of the program** takes about 45 seconds on one thread: building the matrices and updating the rock properties. With PARDISO on 16 threads, this is a third of the time.
 
 The result depends on the problem. In large 3D meshes, direct solvers need much more time and memory, and the iterative solver is usually faster. See [Choosing a solver](../docs/solvers_and_pipeline.md#choosing-a-solver).
 

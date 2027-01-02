@@ -133,7 +133,12 @@ namespace CFVTool
     std::vector<CellVariable> solveBlockPDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS,
                                             const SolverOptions &options)
     {
-        return splitCells(mesh, solveLinearSystem(M, RHS, options));
+        return PDESolver(options).solveBlockPDE(mesh, M, RHS);
+    }
+
+    std::vector<CellVariable> PDESolver::solveBlockPDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS)
+    {
+        return splitCells(mesh, solveLinearSystem(M, RHS));
     }
 
 } // namespace CFVTool

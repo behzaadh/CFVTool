@@ -63,21 +63,21 @@ namespace CFVTool
             return (A * x - b).norm() / (size > 0.0 ? size : 1.0);
         }
 
-        VectorXd solveDirect(const SpMat &A, const VectorXd &b, SolverLibrary library)
-        {
 #ifdef CFVTOOL_ENABLE_MKL
-            if (library != SolverLibrary::Eigen && A.rows() >= 500)
+        VectorXd solveDirectMkl(internal::PardisoSolver &pardiso, const SpMat &A, const VectorXd &b)
+        {
+            const VectorXd x = pardiso.solve(A, b);
+            // PARDISO replaces zero pivots, so a singular matrix shows only in the residual.
+            if (x.size() == 0 || !(relativeResidual(A, x, b) <= 1e-6))
             {
-                const VectorXd x = internal::solvePardiso(A, b);
-                // PARDISO replaces zero pivots, so a singular matrix shows only in the residual.
-                if (x.size() == 0 || !(relativeResidual(A, x, b) <= 1e-6))
-                {
-                    throw std::runtime_error("solveLinearSystem: the matrix is singular");
-                }
-                return x;
+                throw std::runtime_error("solveLinearSystem: the matrix is singular");
             }
+            return x;
+        }
 #endif
-            (void)library;
+
+        VectorXd solveDirectEigen(const SpMat &A, const VectorXd &b)
+        {
             Eigen::SparseLU<SpMat> solver;
             solver.compute(A);
             const bool factorized = solver.info() == Eigen::Success;
@@ -195,16 +195,56 @@ namespace CFVTool
 #endif
     }
 
-    VectorXd solveLinearSystem(const SpMat &M, const VectorXd &RHS, const SolverOptions &options)
+    struct PDESolver::State
+    {
+        SolverOptions options;
+#ifdef CFVTOOL_ENABLE_MKL
+        internal::PardisoSolver pardiso;
+#endif
+
+        VectorXd solveScaled(const SpMat &A, const VectorXd &b)
+        {
+            if (options.solver == LinearSolver::Iterative)
+            {
+                return solveIterative(A, b, options);
+            }
+#ifdef CFVTOOL_ENABLE_MKL
+            if (options.library != SolverLibrary::Eigen && A.rows() >= 500)
+            {
+                return solveDirectMkl(pardiso, A, b);
+            }
+#endif
+            return solveDirectEigen(A, b);
+        }
+    };
+
+    PDESolver::PDESolver(const SolverOptions &options) : state_(std::make_unique<State>())
+    {
+        if (options.library == SolverLibrary::MKL && !hasMKL())
+        {
+            throw std::invalid_argument("solveLinearSystem: built without MKL; configure with CFVTOOL_ENABLE_MKL=ON");
+        }
+        state_->options = options;
+    }
+
+    PDESolver::~PDESolver() = default;
+    PDESolver::PDESolver(PDESolver &&) noexcept = default;
+    PDESolver &PDESolver::operator=(PDESolver &&) noexcept = default;
+
+    int PDESolver::analysisCount() const
+    {
+#ifdef CFVTOOL_ENABLE_MKL
+        return state_->pardiso.analysisCount();
+#else
+        return 0;
+#endif
+    }
+
+    VectorXd PDESolver::solveLinearSystem(const SpMat &M, const VectorXd &RHS)
     {
         if (M.rows() != M.cols() || M.rows() != RHS.size())
         {
             throw std::invalid_argument("solveLinearSystem: matrix and right-hand side sizes do not match");
-        }
-
-        if (options.library == SolverLibrary::MKL && !hasMKL())
-        {
-            throw std::invalid_argument("solveLinearSystem: built without MKL; configure with CFVTOOL_ENABLE_MKL=ON");
         }
 
         // Without scaling, the rank test in QR treats equations with tiny coefficients as zero.
@@ -215,7 +255,7 @@ namespace CFVTool
         A.makeCompressed();
         const VectorXd b = rowScale.cwiseProduct(RHS);
 
-        const VectorXd y = options.solver == LinearSolver::Direct ? solveDirect(A, b, options.library) : solveIterative(A, b, options);
+        const VectorXd y = state_->solveScaled(A, b);
         if (!y.allFinite())
         {
             throw std::runtime_error("solveLinearSystem: the solution is not finite");
@@ -223,16 +263,26 @@ namespace CFVTool
         return colScale.cwiseProduct(y);
     }
 
-    CellVariable solvePDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS,
-                          const SolverOptions &options)
+    CellVariable PDESolver::solvePDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS)
     {
         const internal::GridGeometry g(mesh);
         if (M.rows() != g.paddedSize())
         {
             throw std::invalid_argument("solvePDE: the system size does not match the mesh");
         }
-        const VectorXd x = solveLinearSystem(M, RHS, options);
+        const VectorXd x = solveLinearSystem(M, RHS);
         return CellVariable(mesh, MatrixXd::Map(x.data(), g.paddedRows(), g.paddedCols()));
+    }
+
+    VectorXd solveLinearSystem(const SpMat &M, const VectorXd &RHS, const SolverOptions &options)
+    {
+        return PDESolver(options).solveLinearSystem(M, RHS);
+    }
+
+    CellVariable solvePDE(const MeshStructure &mesh, const SpMat &M, const VectorXd &RHS,
+                          const SolverOptions &options)
+    {
+        return PDESolver(options).solvePDE(mesh, M, RHS);
     }
 
     CellVariable solveExplicitPDE(const CellVariable &phi_old, double dt,

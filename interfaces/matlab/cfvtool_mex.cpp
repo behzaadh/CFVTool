@@ -3,7 +3,7 @@
  * @brief MATLAB interface: `[out1, ...] = cfvtool_mex('name', in1, ...)`, called by the functions in +cfvtool.
  *
  * Meshes and boundary conditions are structures. Fields are objects of the classes in +cfvtool.
- * Nothing is kept between two calls.
+ * Only the solvers of the class cfvtool.PDESolver are kept between two calls.
  */
 
 #include "../common.hpp"
@@ -380,6 +380,21 @@ namespace
 
     std::string limiterOf(const Inputs &in) { return in.size() > 2 ? toText(in[2]) : "SUPERBEE"; }
 
+    /** Solvers of the objects cfvtool.PDESolver, which know them by their number. */
+    std::map<double, PDESolver> &keptSolvers()
+    {
+        static std::map<double, PDESolver> solvers;
+        return solvers;
+    }
+
+    PDESolver &toSolver(const mxArray *a)
+    {
+        const auto solver = keptSolvers().find(toNumber(a));
+        if (solver == keptSolvers().end())
+            invalid("this PDESolver no longer exists; create a new one");
+        return solver->second;
+    }
+
     const std::map<std::string, Command> &commands()
     {
         static const std::map<std::string, Command> table = {
@@ -470,6 +485,27 @@ namespace
                                    { return {fromVector(solveLinearSystem(toSparse(in[0]), toValues(in[1]), toOptions(in, 2)))}; }}},
             {"solvePDE", {3, any, [](const Inputs &in) -> Outputs
                           { return {fromCell(solvePDE(toMesh(in[0]), toSparse(in[1]), toValues(in[2]), toOptions(in, 3)))}; }}},
+            {"PDESolver", {0, any, [](const Inputs &in) -> Outputs
+                           {
+                               static double last = 0.0;
+                               keptSolvers().emplace(last + 1.0, PDESolver(toOptions(in, 0)));
+                               mexLock(); // "clear mex" must not remove a solver in use
+                               mexAtExit([]
+                                         { keptSolvers().clear(); });
+                               return {fromNumber(++last)};
+                           }}},
+            {"PDESolver.delete", {1, 1, [](const Inputs &in) -> Outputs
+                                  {
+                                      if (keptSolvers().erase(toNumber(in[0])) > 0)
+                                          mexUnlock();
+                                      return {};
+                                  }}},
+            {"PDESolver.solveLinearSystem", {3, 3, [](const Inputs &in) -> Outputs
+                                             { return {fromVector(toSolver(in[0]).solveLinearSystem(toSparse(in[1]), toValues(in[2])))}; }}},
+            {"PDESolver.solvePDE", {4, 4, [](const Inputs &in) -> Outputs
+                                    { return {fromCell(toSolver(in[0]).solvePDE(toMesh(in[1]), toSparse(in[2]), toValues(in[3])))}; }}},
+            {"PDESolver.analysisCount", {1, 1, [](const Inputs &in) -> Outputs
+                                         { return {fromNumber(toSolver(in[0]).analysisCount())}; }}},
             {"solveExplicitPDE", {4, 5, [](const Inputs &in) -> Outputs
                                   {
                                       const CellVariable old = toCell(in[0]);
