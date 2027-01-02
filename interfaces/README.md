@@ -123,4 +123,4 @@ phi = solvePDE(solver, mesh, M, RHS)  # in every time step
 
 With `CFVTOOL_ENABLE_MKL`, Python and Julia find the DLLs of MKL by themselves. MATLAB needs their folders on the `PATH` when it starts; CMake prints the folders.
 
-Tested on Windows with Python 3.10, MATLAB R2026a and Julia 1.13.
+Tested on Windows with Python 3.10, MATLAB R2026a and Julia 1.13, and on Linux with Python 3.14 and Julia 1.11. The MATLAB interface is not tested on Linux.

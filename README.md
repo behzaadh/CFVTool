@@ -32,7 +32,7 @@ with the boundary condition $A \partial\phi/\partial x + B \phi = C$ on every si
 
 ## Get started
 
-You need CMake 3.14 or later and a C++17 compiler. Visual Studio 2022 and MinGW (GCC 13 and 15) are tested. Eigen is included as a zip file:
+You need CMake 3.14 or later and a C++17 compiler. Visual Studio 2022 and MinGW (GCC 13 and 15) are tested on Windows, and GCC 15 on Linux. On Ubuntu, `sudo apt install build-essential cmake` installs both. Eigen is included as a zip file:
 
 ```bash
 git clone https://github.com/behzaadh/CFVTool.git
@@ -45,6 +45,8 @@ ctest --test-dir build -C Release
 ```
 
 The first configuration downloads GoogleTest. Without internet access, add `-DCFVTOOL_BUILD_TESTS=OFF`.
+
+In VS Code, `Ctrl+Shift+B` builds the library and **Tasks: Run Test Task** runs the unit tests, on Windows and on Linux. The [tasks](.vscode/tasks.json) for GCC work on both systems (on Windows with MinGW), those for MSVC only on Windows. Extract Eigen first, as above.
 
 ### Your first simulation
 

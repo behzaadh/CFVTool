@@ -1,13 +1,18 @@
 {
     "version": "2.0.0",
-    // Build and test with MinGW or MSVC, each in Release and Debug. Every combination has its own
-    // folder, build-<compiler>-<type>, so they do not disturb each other.
+    // Build and test in Release and Debug. Every combination has its own folder, build-<compiler>-<type>,
+    // so they do not disturb each other.
     //
-    // CMake, Ninja and MinGW are the ones that ship with Qt. Adjust these paths if Qt is installed
+    // GCC tasks:  work on Windows (MinGW, folders build-mingw-*) and on Linux (folders build-gcc-*).
+    // MSVC tasks: Windows only.
+    //
+    // Windows: CMake, Ninja and MinGW are the ones that ship with Qt. Adjust these paths if Qt is installed
     // elsewhere. MSVC is found by .vscode/msvc.cmd; it needs Visual Studio or its Build Tools.
+    // Linux: cmake, make and g++ come from the system.
     //
     // The "Qt Graphs" tasks build Release with the interactive plots. They need Qt 6.8 or newer with the
-    // Graphs module, in the kit of the same compiler.
+    // Graphs module, in the kit of the same compiler. On Linux, the Qt of the system is used if the folder
+    // in CMAKE_PREFIX_PATH does not exist.
     "windows": {
         "options": {
             "cwd": "${workspaceFolder}",
@@ -22,19 +27,25 @@
     },
     "tasks": [
         {
-            "label": "Configure (MinGW Release)",
+            "label": "Configure (GCC Release)",
             "type": "shell",
             "command": "cmake",
             "args": ["-S", ".", "-B", "build-mingw-release", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=g++"],
+            "linux": {
+                "args": ["-S", ".", "-B", "build-gcc-release", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=g++"]
+            },
             "problemMatcher": [],
             "hide": true
         },
         {
-            "label": "Build (MinGW Release)",
+            "label": "Build (GCC Release)",
             "type": "shell",
             "command": "cmake",
             "args": ["--build", "build-mingw-release", "--parallel", "4"],
-            "dependsOn": "Configure (MinGW Release)",
+            "linux": {
+                "args": ["--build", "build-gcc-release", "--parallel", "4"]
+            },
+            "dependsOn": "Configure (GCC Release)",
             "group": {
                 "kind": "build",
                 "isDefault": true
@@ -42,12 +53,15 @@
             "problemMatcher": "$gcc"
         },
         {
-            "label": "Run tests (MinGW Release)",
-            "detail": "Build Release with MinGW, then run the Google Test (unit) suite",
+            "label": "Run tests (GCC Release)",
+            "detail": "Build Release with GCC, then run the Google Test (unit) suite",
             "type": "shell",
             "command": "ctest",
             "args": ["--test-dir", "build-mingw-release", "-L", "unit", "--output-on-failure"],
-            "dependsOn": "Build (MinGW Release)",
+            "linux": {
+                "args": ["--test-dir", "build-gcc-release", "-L", "unit", "--output-on-failure"]
+            },
+            "dependsOn": "Build (GCC Release)",
             "group": {
                 "kind": "test",
                 "isDefault": true
@@ -55,29 +69,38 @@
             "problemMatcher": []
         },
         {
-            "label": "Configure (MinGW Debug)",
+            "label": "Configure (GCC Debug)",
             "type": "shell",
             "command": "cmake",
             "args": ["-S", ".", "-B", "build-mingw-debug", "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_CXX_COMPILER=g++"],
+            "linux": {
+                "args": ["-S", ".", "-B", "build-gcc-debug", "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_CXX_COMPILER=g++"]
+            },
             "problemMatcher": [],
             "hide": true
         },
         {
-            "label": "Build (MinGW Debug)",
+            "label": "Build (GCC Debug)",
             "type": "shell",
             "command": "cmake",
             "args": ["--build", "build-mingw-debug", "--parallel", "4"],
-            "dependsOn": "Configure (MinGW Debug)",
+            "linux": {
+                "args": ["--build", "build-gcc-debug", "--parallel", "4"]
+            },
+            "dependsOn": "Configure (GCC Debug)",
             "group": "build",
             "problemMatcher": "$gcc"
         },
         {
-            "label": "Run tests (MinGW Debug)",
-            "detail": "Build Debug with MinGW, then run the Google Test (unit) suite",
+            "label": "Run tests (GCC Debug)",
+            "detail": "Build Debug with GCC, then run the Google Test (unit) suite",
             "type": "shell",
             "command": "ctest",
             "args": ["--test-dir", "build-mingw-debug", "-L", "unit", "--output-on-failure"],
-            "dependsOn": "Build (MinGW Debug)",
+            "linux": {
+                "args": ["--test-dir", "build-gcc-debug", "-L", "unit", "--output-on-failure"]
+            },
+            "dependsOn": "Build (GCC Debug)",
             "group": "test",
             "problemMatcher": []
         },
@@ -136,34 +159,43 @@
             "problemMatcher": []
         },
         {
-            "label": "Configure (MinGW Qt Graphs)",
+            "label": "Configure (GCC Qt Graphs)",
             "type": "shell",
             "command": "cmake",
             "args": ["-S", ".", "-B", "build-mingw-qt", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=g++", "-DCFVTOOL_ENABLE_QT_GRAPHS=ON", "-DCMAKE_PREFIX_PATH=C:/Qt/6.12.1/mingw_64"],
+            "linux": {
+                "args": ["-S", ".", "-B", "build-gcc-qt", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=g++", "-DCFVTOOL_ENABLE_QT_GRAPHS=ON", "-DCMAKE_PREFIX_PATH=${userHome}/Qt/6.12.1/gcc_64"]
+            },
             "problemMatcher": [],
             "hide": true
         },
         {
-            "label": "Build (MinGW Qt Graphs)",
+            "label": "Build (GCC Qt Graphs)",
             "type": "shell",
             "command": "cmake",
             "args": ["--build", "build-mingw-qt", "--parallel", "4"],
-            "dependsOn": "Configure (MinGW Qt Graphs)",
+            "linux": {
+                "args": ["--build", "build-gcc-qt", "--parallel", "4"]
+            },
+            "dependsOn": "Configure (GCC Qt Graphs)",
             "group": "build",
             "problemMatcher": "$gcc"
         },
         {
-            "label": "Run tests (MinGW Qt Graphs)",
+            "label": "Run tests (GCC Qt Graphs)",
             "detail": "Build Release with Qt Graphs, then run the Google Test (unit) suite",
             "type": "shell",
             "command": "ctest",
             "args": ["--test-dir", "build-mingw-qt", "-L", "unit", "--output-on-failure"],
-            "dependsOn": "Build (MinGW Qt Graphs)",
+            "linux": {
+                "args": ["--test-dir", "build-gcc-qt", "-L", "unit", "--output-on-failure"]
+            },
+            "dependsOn": "Build (GCC Qt Graphs)",
             "group": "test",
             "problemMatcher": []
         },
         {
-            "label": "Show 2D plot (MinGW Qt Graphs)",
+            "label": "Show 2D plot (GCC Qt Graphs)",
             "detail": "Build, then open the window of the Qt Graphs 2D example",
             "type": "process",
             "command": "${workspaceFolder}/build-mingw-qt/Examples/qt_graphs_diffusion_2d.exe",
@@ -174,7 +206,15 @@
                     "CFVTOOL_QT_SHOW": "1"
                 }
             },
-            "dependsOn": "Build (MinGW Qt Graphs)",
+            "linux": {
+                "command": "${workspaceFolder}/build-gcc-qt/Examples/qt_graphs_diffusion_2d",
+                "options": {
+                    "env": {
+                        "PATH": "${env:PATH}"
+                    }
+                }
+            },
+            "dependsOn": "Build (GCC Qt Graphs)",
             "problemMatcher": []
         },
         {

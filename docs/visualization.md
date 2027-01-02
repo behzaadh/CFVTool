@@ -72,6 +72,12 @@ Enable at configure time:
 cmake -B build -S . -DCFVTOOL_ENABLE_QT_GRAPHS=ON -DCMAKE_PREFIX_PATH=<Qt-install>
 ```
 
+On Ubuntu 26.04, the Qt of the system is new enough and `CMAKE_PREFIX_PATH` is not needed:
+
+```bash
+sudo apt install qt6-graphs-dev qt6-declarative-dev qt6-quick3d-dev
+```
+
 Link your program to `CFVToolQtGraphs` and show a field:
 
 ```cpp

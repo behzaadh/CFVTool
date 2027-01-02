@@ -20,9 +20,14 @@ target_link_libraries(CFVToolQtGraphs
 
 target_compile_definitions(CFVToolQtGraphs PUBLIC CFVTOOL_QT_GRAPHS)
 
-# Qt DLL directory, used by CTest in Tests/ and Examples/
-get_filename_component(CFVTOOL_QT_BIN_DIR "${Qt6Core_DIR}/../../../bin" ABSOLUTE)
-set(CFVTOOL_QT_BIN_DIR "${CFVTOOL_QT_BIN_DIR}" CACHE INTERNAL "Qt runtime directory for CTest")
+# PATH for the tests in Tests/ and Examples/. Windows searches it for the DLLs of Qt and MKL. Other
+# systems find the libraries without it (RPATH), and separate the folders with ":" instead of ";".
+set(path "$ENV{PATH}")
+if(WIN32)
+    get_filename_component(qt_bin_dir "${Qt6Core_DIR}/../../../bin" ABSOLUTE)
+    set(path "${qt_bin_dir};${CFVTOOL_RUNTIME_DIRS};${path}")
+endif()
+set(CFVTOOL_QT_TEST_PATH "${path}" CACHE INTERNAL "PATH of the Qt tests")
 
 install(TARGETS CFVToolQtGraphs ARCHIVE DESTINATION lib)
 install(FILES QtGraphsViewer.hpp DESTINATION include/CFVTool/visualization/qt)
